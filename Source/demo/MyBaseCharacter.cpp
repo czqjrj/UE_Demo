@@ -2,6 +2,7 @@
 
 
 #include "MyBaseCharacter.h"
+#include "MyHealthComponent.h"                 // 生命值组件
 #include "GameFramework/SpringArmComponent.h"   // SpringArm 组件（相机臂）
 #include "Animation/AnimSequenceBase.h"        // 读取攻击动画播放长度
 #include "UObject/SoftObjectPath.h"            // FSoftObjectPath
@@ -12,6 +13,9 @@ AMyBaseCharacter::AMyBaseCharacter()
 {
 	// 当前不需要每帧逻辑，关闭 Tick 省性能（以后需要时再打开并重写 Tick）
 	PrimaryActorTick.bCanEverTick = false;
+
+	// 生命值组件：挂在角色身上，默认 100 血；蓝图 BP_MyBaseCharacter 自动继承该组件
+	HealthComponent = CreateDefaultSubobject<UMyHealthComponent>(TEXT("HealthComponent"));
 
 	// 滚轮每格改变 50cm 臂长
 	ZoomStep = 50.0f;
@@ -146,4 +150,13 @@ void AMyBaseCharacter::EndAttack()
 {
 	GetWorldTimerManager().ClearTimer(AttackTimerHandle);
 	bIsAttacking = false;
+}
+
+// IMyDamageable 实现：把伤害转交给 HealthComponent（扣血、广播事件都在组件里）
+void AMyBaseCharacter::ApplyDamage_Implementation(float DamageAmount, AActor* DamageInstigator)
+{
+	if (HealthComponent)
+	{
+		HealthComponent->ApplyDamage(DamageAmount, DamageInstigator);
+	}
 }

@@ -4,11 +4,13 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "MyDamageable.h"
 #include "MyBaseCharacter.generated.h"
 
 // 前置声明，减少头文件依赖（实现文件里再包含真正的头文件）
 class USpringArmComponent;
 class UAnimSequenceBase;
+class UMyHealthComponent;
 
 /**
  * demo 项目的主角类（C++ 基类）。
@@ -31,7 +33,7 @@ class UAnimSequenceBase;
  * 那会造成无限递归 → 栈溢出 → 鼠标一动游戏就卡死。
  */
 UCLASS()
-class DEMO_API AMyBaseCharacter : public ACharacter
+class DEMO_API AMyBaseCharacter : public ACharacter, public IMyDamageable
 {
 	GENERATED_BODY()
 
@@ -68,6 +70,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Combat")
 	void EndAttack();
 
+	/** IMyDamageable 实现：把伤害转交给 HealthComponent 处理。 */
+	virtual void ApplyDamage_Implementation(float DamageAmount, AActor* DamageInstigator) override;
+
+	/** 获取生命值组件（UI、AI、测试代码通过它订阅事件或读取数值）。 */
+	UFUNCTION(BlueprintPure, Category = "Health")
+	UMyHealthComponent* GetHealthComponent() const { return HealthComponent; }
+
 	/**
 	 * 攻击状态：为 true 时动画蓝图（bp_player_anim）应切换到播放 Fight 攻击动画的 Attack 状态。
 	 * 动画蓝图里通过 Try Get Pawn Owner 读取本变量（见 bp_player_anim 的搭建说明）。
@@ -94,6 +103,11 @@ public:
 	/** 相机臂长上限：镜头能离角色多远。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	float MaxArmLength;
+
+protected:
+	/** 生命值组件：C++ 用 CreateDefaultSubobject 创建，蓝图的 BP_MyBaseCharacter 会自动继承它。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	UMyHealthComponent* HealthComponent;
 
 private:
 	/** 缓存蓝图（BP_MyBaseCharacter）里添加的 SpringArm 组件。
