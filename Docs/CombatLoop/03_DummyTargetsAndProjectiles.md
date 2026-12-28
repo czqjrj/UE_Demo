@@ -12,6 +12,12 @@
 > - `Source/demo/demoGameModeBase.cpp`
 > - `Source/demo/MyBaseCharacter.h` / `.cpp`（已有 `IMyDamageable` 实现与 `UMyHealthComponent`）
 > - `Source/demo/MyPlayerController.h` / `.cpp`（教程 02：血条 UI 与死亡退出）
+> - `ArtSource/Blender/make_training_dummy.py`（Blender 5.2 脚本：程序化建模并导出 `SM_TrainingDummy.fbx` / `TrainingDummy.blend`）
+> - `ArtSource/Blender/import_to_ue.py`（UE 4.27 Python 脚本：导入木桩 FBX、创建并绑定木色材质）
+> - `ArtSource/Blender/make_enemy_projectile.py`（Blender 5.2 脚本：程序化建模并导出 `SM_EnemyProjectile.fbx` / `EnemyProjectile.blend`）
+> - `ArtSource/Blender/import_projectile_to_ue.py`（UE 4.27 Python 脚本：导入子弹 FBX、创建并绑定子弹材质）
+> - `Content/Meshes/TrainingDummy/`（木桩静态网格 `SM_TrainingDummy` 与 6 个材质）
+> - `Content/Meshes/EnemyProjectile/`（子弹静态网格 `SM_EnemyProjectile` 与 4 个材质）
 
 ## 目录
 
@@ -134,7 +140,7 @@ private:
 
 几个细节：
 
-- **`USphereComponent` 当根组件**：它负责碰撞检测，`MeshComponent` 只是视觉球体且关闭碰撞（`NoCollision`），避免“一个球两层碰撞”。
+- **`USphereComponent` 当根组件**：它负责碰撞检测，`MeshComponent` 只是视觉网格（飞弹模型）且关闭碰撞（`NoCollision`），避免“一个球两层碰撞”。
 - **`DamageInstigator` 用 `TWeakObjectPtr`**：子弹只记录“是谁打的我”，不需要拥有木桩，也不应该阻止木桩被销毁。
 - **`bLaunched` 标志**：`SpawnActor` 之后、`Launch` 之前可能会先跑一帧 `Tick`，此时 `Velocity` 为零，直接返回。
 - **`TWeakObjectPtr` 放在 private 且不加 `UPROPERTY`**：它不是 UObject 派生类型成员，弱引用本身不需要反射；`UPROPERTY` 指针成员才需要。
@@ -165,15 +171,54 @@ RootComponent = CollisionSphere;
 视觉与灯光：
 
 ```cpp
-MeshComponent->SetRelativeScale3D(FVector(0.18f));   // 基础球直径 100cm → 约 18cm 的弹丸
-// /Engine/BasicShapes/Sphere.Sphere 通过 ConstructorHelpers::FObjectFinder 加载
+// 视觉模型：Blender 制作的飞弹网格（深铁弹体 + 黄铜箍环 + 赤红尾翼 + 橙色发光弹头/尾焰）。
+// 弹头朝 +X（与 Actor 朝向/飞行方向一致），原点在弹体中心，长约 34cm、宽约 18cm，无需缩放。
+// 由 ArtSource/Blender/make_enemy_projectile.py 生成、import_projectile_to_ue.py 导入。
+MeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+MeshComponent->SetupAttachment(CollisionSphere);
+MeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+static ConstructorHelpers::FObjectFinder<UStaticMesh> BulletMesh(TEXT("/Game/Meshes/EnemyProjectile/SM_EnemyProjectile.SM_EnemyProjectile"));
+if (BulletMesh.Succeeded())
+{
+	MeshComponent->SetStaticMesh(BulletMesh.Object);
+}
+```
+
+**子弹模型**（最初用 `/Engine/BasicShapes/Sphere` 缩放成 18cm 的小球，后来换成了 Blender 制作并导入 UE 的 `SM_EnemyProjectile`，位于 `Content/Meshes/EnemyProjectile/`）：
+
+| 部件 | 说明 | 材质槽 |
+|---|---|---|
+| 弹体 | 沿 X 轴的圆柱，半径 5cm，X 从 -9cm 到 +3cm | `Bullet_Body`（深铁色，金属度 0.85） |
+| 弹头 | 发光圆锥，底半径 5cm 收到尖端 X=+15cm | `Bullet_Glow`（橙色自发光，UE 材质 Emissive = `(14.0, 2.2, 0.35)`） |
+| 尾部喷口 | 圆台，从半径 5cm 收到半径 2.6cm（X -9cm → -15cm） | `Bullet_Body` |
+| 箍环 ×2 | 弹头根部 X=+1.8cm、弹体尾部 X=-7.8cm 各一圈圆环 | `Bullet_Trim`（黄铜色，金属度 0.92） |
+| 尾焰光球 | 喷口后方露出的发光球，X 约 -19cm | `Bullet_Glow` |
+| 尾翼 ×4 | 后掠梯形薄片，绕 X 轴 0°/90°/180°/270° 均布，外径约 9.2cm | `Bullet_Fin`（暗红色） |
+
+- **坐标约定**：Blender 里弹头朝 `+X`、原点在弹体中心；用与木桩相同的导出参数（`axis_forward="-Y", axis_up="Z"`, `apply_unit_scale=True`）导出，FBX 导入 UE 后仍是 `+X` 为弹头方向、尺寸约 `X ∈ [-19, 15]`、`Y/Z ∈ [-9.2, 9.2]`（cm）。`FireAtPlayer` 生成子弹时传入的旋转是 `Direction.Rotation()`，Actor 的 `+X` 正好指向飞行方向，所以弹头始终朝前。
+- **不需要缩放**：模型本身已是厘米级真实尺寸（约 34cm 长），组件保持 `RelativeScale3D = (1,1,1)`；旧代码里的 `SetRelativeScale3D(FVector(0.18f))` 已删除。
+- **碰撞与视觉分离**：视觉网格关闭碰撞（`NoCollision`），命中判定完全由根组件 `CollisionSphere`（半径 15cm）负责；弹体长 34cm 略长于碰撞球直径，但子弹速度快、目标大，实际命中判定以球体扫掠为准。
+- **重新生成 / 重新导入**（与木桩相同的流程，`demo.uproject` 已启用 Python 插件）：
+
+```powershell
+& "D:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup `
+    --python "E:\UE_PROJECTS\UE_Demo\ArtSource\Blender\make_enemy_projectile.py"
+& "D:\UE_PROJECTS\UE_4.27\Engine\Binaries\Win64\UE4Editor-Cmd.exe" "E:\UE_PROJECTS\UE_Demo\demo.uproject" `
+    -run=pythonscript -script="exec(open('E:/UE_PROJECTS/UE_Demo/ArtSource/Blender/import_projectile_to_ue.py', encoding='utf-8').read())" `
+    -unattended -nosplash -nullrhi -nopause -stdout -FullStdOutLogOutput
+```
+
+- 灯光仍然保留：
+
+```cpp
 GlowLight->SetLightColor(FLinearColor(1.0f, 0.12f, 0.05f));
 GlowLight->SetIntensity(1200.0f);
 GlowLight->SetAttenuationRadius(220.0f);
 GlowLight->SetCastShadows(false);
 ```
 
-> 森林场景比较暗，小弹丸很容易看不清，所以加一个不投影的红色点光源；`SetCastShadows(false)` 避免额外阴影开销。
+> 森林场景比较暗，小飞弹很容易看不清，所以保留不投影的红色点光源，配合自发光弹头/尾焰；`SetCastShadows(false)` 避免额外阴影开销。
 
 ### 3.3 `Launch`：赋予速度并忽略发射者
 
@@ -238,39 +283,75 @@ void AMyEnemyProjectile::Tick(float DeltaSeconds)
 
 ## 4. `AMyDummyTarget`：定时开火的木桩
 
-### 4.1 用引擎基础网格拼一个木头人
+### 4.1 木桩模型：Blender 制作的静态网格
 
-项目没有额外的木桩美术资源，`MyDummyTarget.cpp` 的构造函数用 `/Engine/BasicShapes` 下的 `Cylinder` 和 `Cube` 拼出形状：
+项目最初用 `/Engine/BasicShapes` 的 `Cylinder` + `Cube` 拼木人，后来换成了 Blender 程序化建模导出的静态网格 `SM_TrainingDummy`（位于 `Content/Meshes/TrainingDummy/`）。现在构造函数只创建一个网格组件：
 
 ```cpp
 // 根组件：Actor 原点固定在木桩底部，方便按地面坐标摆放
 RootScene = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 RootComponent = RootScene;
 
-// 身体：基础圆柱（直径 100cm、高 100cm），缩放后约 40cm 粗、150cm 高，底部贴地
-BodyMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 75.0f));
-BodyMesh->SetRelativeScale3D(FVector(0.4f, 0.4f, 1.5f));
-BodyMesh->SetCollisionProfileName(TEXT("BlockAll"));
-// 横臂：约 120cm 宽、15cm 厚的扁方块，位于胸口高度
-ArmsMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 110.0f));
-ArmsMesh->SetRelativeScale3D(FVector(1.2f, 0.15f, 0.15f));
-// 头部：约 30cm 的小方块
-HeadMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 162.0f));
-HeadMesh->SetRelativeScale3D(FVector(0.3f));
+// 训练木桩静态网格：由 ArtSource/Blender/make_training_dummy.py 生成并经 import_to_ue.py 导入。
+// 模型原点在脚底、正面朝 +X（与 Actor 前方一致），高约 175cm，宽约 105cm。
+// 使用复杂碰撞作为简单碰撞（默认），BlockAll 下可被子弹扫掠命中、阻挡移动与射线。
+static ConstructorHelpers::FObjectFinder<UStaticMesh> DummyMeshAsset(TEXT("/Game/Meshes/TrainingDummy/SM_TrainingDummy.SM_TrainingDummy"));
 
-// 子弹生成点：木桩胸口高度
-Muzzle->SetRelativeLocation(FVector(0.0f, 0.0f, 115.0f));
+DummyMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DummyMesh"));
+DummyMesh->SetupAttachment(RootScene);
+DummyMesh->SetCollisionProfileName(TEXT("BlockAll"));
+if (DummyMeshAsset.Succeeded())
+{
+	DummyMesh->SetStaticMesh(DummyMeshAsset.Object);
+}
+
+// 子弹生成点：木桩胸口靶心高度（模型靶心中心约 104cm）
+Muzzle = CreateDefaultSubobject<USceneComponent>(TEXT("Muzzle"));
+Muzzle->SetupAttachment(RootScene);
+Muzzle->SetRelativeLocation(FVector(0.0f, 0.0f, 105.0f));
+```
+
+**模型长什么样**（`ArtSource/Blender/make_training_dummy.py` 程序化生成，可改参数重跑）：
+
+| 部件 | 说明 | 材质槽 |
+|---|---|---|
+| 底座 | 两层圆木盘（半径 34cm / 23cm），上面 4 颗铁钉 | `Dummy_WoodDark` / `Dummy_WoodBody` / `Dummy_Iron` |
+| 躯干 | 下粗上细的锥形圆木（半径 15→12cm），从 Z=12cm 到 Z=148cm | `Dummy_WoodBody` |
+| 手臂 | 左右两根圆木棍，从躯干 Z=118cm 斜向前方伸出（露出 48cm，半径 5.5cm） | `Dummy_WoodLight` |
+| 腿桩 | 躯干 Z=56cm 向前下方伸出的一根圆木棍（露出 50cm，半径 6cm） | `Dummy_WoodLight` |
+| 头部 | 圆木（半径 13.5cm，高 22cm，中心 Z=159cm）+ 顶部深色小木球 | `Dummy_WoodLight` / `Dummy_WoodDark` |
+| 麻绳 | 腰部一圈、颈部两圈，像绑扎木人的麻绳 | `Dummy_Rope` |
+| 红头带 | 头部一圈红带（torus） | `Dummy_TargetRed` |
+| 胸口靶心 | 贴在躯干正面 (+X) 的红-米白-红三层圆片，中心约 X=14cm、Z=104cm，半径 8.8cm | `Dummy_TargetRed` / `Dummy_Rope` |
+| 铁钉/铆钉 | 躯干正面 Z=132cm、Z=86cm 各一颗小铁球 | `Dummy_Iron` |
+
+导入 UE 后的实测包围盒（`get_bounds`）：`X ∈ [-34, 64.2]`、`Y ∈ [-52.2, 52.2]`、`Z ∈ [0, 175.4]`（单位 cm），也就是**原点在脚底、正面 +X 比背面多伸出约 30cm（腿桩）、高约 1.75m、宽约 1.05m**。
+
+坐标约定与导出（踩过的坑）：
+
+- **Blender 建模时** Z 向上、木桩正面朝 `+Y`；**导出 FBX 前绕 Z 轴旋转 -90°**，把正面转到 Blender `+X`。用 `axis_forward="-Y", axis_up="Z"` 导出后，Blender `+X → UE +X`、`Blender +Y → UE -Y`。第一次没转时导入 UE 后正面落在 `-Y`，而 `FireAtPlayer` 里 `SetActorRotation` 是让 Actor 的 `+X` 指向玩家，结果靶心/腿桩背对玩家——所以“模型正面必须对齐 UE 的 +X”。
+- **单位**：Blender 场景单位是米，`apply_unit_scale=True` 导出后 UE 里自动是厘米（1.75m → 175.4cm），无需在组件上缩放。
+- **材质**：FBX 只导出材质槽名；导入脚本里 `import_materials=False`，改用 `MaterialFactoryNew` + `MaterialEditingLibrary` 创建 6 个 `Constant3Vector(BaseColor)` + `Constant(Roughness)` 的简单材质，再通过 `mesh.set_material(i, mat)` 绑定并按槽名保存到 `Content/Meshes/TrainingDummy/Materials/`。`Dummy_Iron` 额外接 `Constant(Metallic)=0.85`。
+- **碰撞**：不依赖自动生成的简单碰撞（4.27 的 FBX 自动碰撞对多部件合并网格经常生成 0 个凸包），直接用静态网格默认的复杂碰撞（`bUseComplexAsSimpleCollision=true`）：`BlockAll` 下玩家的子弹扫掠（`AddActorWorldOffset(..., true, &Hit)`）和移动阻挡都按三角面命中；`-game -nullrhi` 冒烟测试已确认 10 发命中扣血正常。
+
+重新生成 / 重新导入的命令（`demo.uproject` 里已启用 `PythonScriptPlugin` 和 `EditorScriptingUtilities` 两个编辑器插件）：
+
+```powershell
+# 1) 重新建模并导出 FBX / .blend / 预览图
+& "D:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup `
+    --python "E:\UE_PROJECTS\UE_Demo\ArtSource\Blender\make_training_dummy.py"
+# 2) 重新导入 UE、重建材质并绑定（命令行的 -script 参数建议用 exec(open(...)) 形式，见 import_to_ue.py 顶部注释）
+& "D:\Program Files\UE_4.27\Engine\Binaries\Win64\UE4Editor-Cmd.exe" "E:\UE_PROJECTS\UE_Demo\demo.uproject" `
+    -run=pythonscript -script="exec(open('E:/UE_PROJECTS/UE_Demo/ArtSource/Blender/import_to_ue.py', encoding='utf-8').read())" `
+    -unattended -nosplash -nullrhi -nopause -stdout -FullStdOutLogOutput
 ```
 
 要点：
 
-- **基础网格尺寸是 100×100×100**（Cube 的边长、Cylinder 的直径和高都是 100cm，轴心在几何中心）：
-  - 身体：直径 `100 × 0.4 = 40cm`，高 `100 × 1.5 = 150cm`，中心放在 `Z = 75cm`，恰好从地面长到 `Z = 150cm`；
-  - 横臂：长 `100 × 1.2 = 120cm`、厚 `15cm`，中心 `Z = 110cm`（胸口）；
-  - 头：`30cm` 方块，中心 `Z = 162cm`（略压在身体顶端，像个脖子）。
+- **`ConstructorHelpers::FObjectFinder` 必须是 `static`**：它只在类首次构造时加载一次；写成局部变量每次 `new` 都会去查找资产。引用的 `/Game/...` 资产必须在模块加载（编辑器启动 / 打包）时存在，否则日志会报 `Failed to find object` 且组件没有网格。
 - **根组件不是网格，而是空 `USceneComponent`**：Actor 原点 = 木桩脚底，GameMode 只需要把原点放在地面命中点，不用再补偿半高。
-- **碰撞**：三个网格都是 `BlockAll`，所以木桩是实体（玩家会被挡住、玩家以后若发射子弹也能打到它）；但木桩内部会“挡住”它自己发射的子弹，因此子弹必须 `IgnoreActorWhenMoving(this, true)`（见 3.3）。
-- **`ConstructorHelpers::FObjectFinder` 必须是 `static`**：它只在类首次构造时加载一次；写成局部变量每次 `new` 都会去查找资产。
+- **碰撞**：`DummyMesh` 是 `BlockAll`，木桩是实体（玩家会被挡住、玩家以后若发射子弹也能打到它）；但木桩也会挡住自己发射的子弹，因此子弹必须 `IgnoreActorWhenMoving(this, true)`（见 3.3），并且生成点沿射击方向前移 80cm。
+- **模型换新后不再有缩放/位移补偿**：网格已在 Blender 里摆好，组件保持 `RelativeLocation=(0,0,0)`、`RelativeScale3D=(1,1,1)`；以后改模型只需要改 Blender 脚本重导出，不用改 C++。箭头式默认 `Muzzle` 也从 `Z=115` 微调到了 `Z=105`（对齐胸口靶心）。
 
 ### 4.2 可调参数
 
@@ -342,7 +423,7 @@ void AMyDummyTarget::FireAtPlayer()
 	}
 
 	// 子弹从胸口炮口位置射向玩家角色胶囊体中心（大致是胸口高度）
-	const FVector MuzzleLocation = Muzzle ? Muzzle->GetComponentLocation() : GetActorLocation() + FVector(0.0f, 0.0f, 115.0f);
+	const FVector MuzzleLocation = Muzzle ? Muzzle->GetComponentLocation() : GetActorLocation() + FVector(0.0f, 0.0f, 105.0f);
 	const FVector TargetLocation = PlayerChar->GetActorLocation();
 	const FVector ToPlayer = TargetLocation - MuzzleLocation;
 
@@ -374,10 +455,10 @@ void AMyDummyTarget::FireAtPlayer()
 
 1. **`UGameplayStatics::GetPlayerPawn(this, 0)`**：拿 0 号本地玩家当前附身的 Pawn；关卡里是 `BP_MyBaseCharacter`（父类 `AMyBaseCharacter`），所以 `Cast` 成功。单机 demo 只需要考虑 0 号玩家。
 2. **死亡检查**：如果玩家已经死了，`ApplyDamage` 本来也会忽略，但这里提前返回可以少生成子弹。
-3. **瞄准点**：玩家 Actor 的位置是胶囊体中心（约脚底 + 半高），和木桩胸口 `Z = 115cm` 高度接近，弹道基本水平。
+3. **瞄准点**：玩家 Actor 的位置是胶囊体中心（约脚底 + 半高），和木桩胸口靶心 `Z = 105cm` 高度接近，弹道基本水平。
 4. **`SizeSquared() > FMath::Square(FireRange)`**：比较平方避免开根号；玩家跑出 35 米后木桩停火，跑回来又会继续打（定时器一直在跑，只是回调提前返回）。
-5. **`AlwaysSpawn`**：木桩的碰撞组件都是 `BlockAll`，默认的生成碰撞检测可能因为与地形/树木重叠而放弃生成；子弹必须保证生成成功。
-6. **子弹为什么前移 80cm**：`Muzzle` 在木桩轴线上（身体中心），不偏移的话视觉上子弹从身体里冒出来；前移 80cm 大于横臂半长 60cm 与身体半径 20cm，出膛就在模型外。即便没有偏移，`IgnoreActorWhenMoving` 也能保证不撞自己。
+5. **`AlwaysSpawn`**：木桩的碰撞组件是 `BlockAll`，默认的生成碰撞检测可能因为与地形/树木重叠而放弃生成；子弹必须保证生成成功。
+6. **子弹为什么前移 80cm**：`Muzzle` 在木桩轴线上（躯干中心），不偏移的话视觉上子弹从身体里冒出来；前移 80cm 大于模型正面最远的腿桩尖端（约 64cm）与横臂半宽（52cm），出膛就在模型外。即便没有偏移，`IgnoreActorWhenMoving` 也能保证不撞自己。
 7. **`SpawnParams.Owner = this`**：标记子弹归属木桩，方便日志/调试；真正决定“伤害来源”的是 `Launch` 里的 `this`（存进 `DamageInstigator`，玩家死亡时 `OnDeath(Killer)` 收到的就是木桩）。
 
 ---
@@ -510,22 +591,23 @@ if (AMyDummyTarget* Dummy = World->SpawnActor<AMyDummyTarget>(AMyDummyTarget::St
 
 ### 7.1 编译
 
-新增了 `.h/.cpp` 和 `UCLASS`，需要重新运行 UHT 并编译 `demoEditor`：
+新增了 `.h/.cpp` 和 `UCLASS`（或替换了木桩网格引用）后，需要重新运行 UHT 并编译 `demoEditor`：
 
 ```powershell
 & "D:\Program Files\UE_4.27\Engine\Build\BatchFiles\Build.bat" demoEditor Win64 Development "E:\UE_PROJECTS\UE_Demo\demo.uproject" -waitmutex
 ```
 
-**重要**：如果编辑器在编译前就已经打开，新增的 C++ 类不会自动出现在运行中的模块里。编译成功后请**关闭并重新打开编辑器**（或重启 PIE），再点 Play。
+**重要**：如果编辑器在编译前就已经打开，新增的 C++ 类/改动不会自动出现在运行中的模块里。编译成功后请**关闭并重新打开编辑器**（或重启 PIE），再点 Play。`demo.uproject` 新增了 `PythonScriptPlugin`、`EditorScriptingUtilities` 两个插件配置，首次打开时编辑器会提示重启加载插件，属于正常现象。
 
 ### 7.2 编辑器内验证
 
 1. 打开 `Content/NewMap`，点击 Play（PIE）。
-2. 出生后看前方：应该能看到 4 个由圆柱 + 方块拼成的灰白色木桩（前左、前右各一个近的，远处左右各一个）。
-3. 约 1~2 秒后开始有带红光的小球从木桩飞向玩家；Output Log 中可见 `[Health] BP_MyBaseCharacter_C_0 took 10.0 damage from MyDummyTarget_... -> 90.0/100.0` 之类的日志。
+2. 出生后看前方：应该能看到 4 个木色训练木桩（前左、前右各一个近的，远处左右各一个），每个都有圆木身体、左右斜伸的手臂、前伸腿桩、浅色头部红头带、胸口红白靶心和底座。如果仍是灰白圆柱方块，说明编辑器没重启加载新模块，或 `Content/Meshes/TrainingDummy/SM_TrainingDummy` 资产缺失。
+3. 约 1~2 秒后开始有拖着红光的飞弹（深色弹体、橙色发光弹头、红色尾翼）从木桩飞向玩家；Output Log 中可见 `[Health] BP_MyBaseCharacter_C_0 took 10.0 damage from MyDummyTarget_... -> 90.0/100.0` 之类的日志。如果飞弹仍是灰色小球，说明编辑器没重启或 `Content/Meshes/EnemyProjectile/SM_EnemyProjectile` 资产缺失。
 4. 每命中一发，屏幕上的 `bp_ui` 血条减少 10%。
 5. 站着不动约 7~8 秒，血条归零，日志出现 `[Combat] Player killed by ...`，随后游戏/PIE 退出。
 6. 想验证“躲得掉”：左右平移（A/D）或绕木桩跑，子弹直线飞行会打空；跑到 35m 外木桩停火，血条不再下降，再跑回来继续受击。
+7. 想直接在编辑器里看模型：在 Content Browser 进入 `Content/Meshes/TrainingDummy`，双击 `SM_TrainingDummy` 打开静态网格编辑器；也可以直接打开 `ArtSource/Blender/preview.png` 看 Blender 渲染的预览图。
 
 ### 7.3 命令行冒烟测试（可选）
 
@@ -554,7 +636,9 @@ Select-String -Path $log -Pattern '\[Combat\]|\[Health\]' | ForEach-Object { $_.
 
 - 日志里的角色名 `MyMyBaseCharacter_2`、木桩编号 `MyDummyTarget_0` 由引擎按实例顺序生成，每次运行可能不同；
 - 本次测试中只有 2 个近处木桩的子弹命中玩家，远处 2 个木桩的子弹被森林里的树或地形挡下（它们仍在正常开火），所以从第一发命中到死亡约 13 秒；
-- 想确认血条 UI 的视觉效果，仍需在编辑器 PIE 或带窗口的 `-game` 下观察；`-nullrhi` 下只验证逻辑链路与日志。
+- 换用 `SM_TrainingDummy` 木桩网格后重新跑过冒烟测试：`[Combat] Spawned 4 dummy targets around player`，随后同样 10 发 `-10` 扣到 `0.0/100.0`，`[Combat] Player killed by MyDummyTarget_1`，进程退出码 0，日志中没有网格/材质加载报错；
+- 换用 `SM_EnemyProjectile` 子弹网格后再次跑通（编译耗时约 160 秒，`BUILD_EXIT=0`）：`[Combat] Spawned 4 dummy targets around player`，10 发命中扣到 `0.0/100.0`，`[Combat] Player killed by MyDummyTarget_0`，游戏进程退出码 0，日志里没有 `Failed to load object` 或材质报错，说明 `ConstructorHelpers` 引用的 `/Game/Meshes/EnemyProjectile/SM_EnemyProjectile` 加载正常；
+- 想确认血条 UI、新木桩与飞弹外观的视觉效果，仍需在编辑器 PIE 或带窗口的 `-game` 下观察；`-nullrhi` 下只验证逻辑链路与日志。
 
 ---
 ## 8. 完整代码（关键部分）
@@ -609,11 +693,11 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 protected:
-	/** 碰撞球：作为根组件，负责扫掠命中检测（半径比视觉球略大，容错更好）。 */
+	/** 碰撞球：作为根组件，负责扫掠命中检测（半径 15cm，略大于弹体，容错更好）。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Projectile")
 	USphereComponent* CollisionSphere;
 
-	/** 视觉球体（/Engine/BasicShapes/Sphere），不参与碰撞。 */
+	/** 视觉模型（/Game/Meshes/EnemyProjectile/SM_EnemyProjectile，Blender 制作的飞弹，弹头朝 +X），不参与碰撞。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Projectile")
 	UStaticMeshComponent* MeshComponent;
 
@@ -674,16 +758,17 @@ AMyEnemyProjectile::AMyEnemyProjectile()
 	CollisionSphere->SetGenerateOverlapEvents(false);
 	RootComponent = CollisionSphere;
 
-	// 视觉球体：引擎自带基础球体（直径 100cm），缩放到 18cm 左右
+	// 视觉模型：Blender 制作的飞弹网格（深铁弹体 + 黄铜箍环 + 赤红尾翼 + 橙色发光弹头/尾焰）。
+	// 弹头朝 +X（与 Actor 朝向/飞行方向一致），原点在弹体中心，长约 34cm、宽约 18cm，无需缩放。
+	// 由 ArtSource/Blender/make_enemy_projectile.py 生成、import_projectile_to_ue.py 导入。
 	MeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	MeshComponent->SetupAttachment(CollisionSphere);
 	MeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	MeshComponent->SetRelativeScale3D(FVector(0.18f));
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	if (SphereMesh.Succeeded())
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BulletMesh(TEXT("/Game/Meshes/EnemyProjectile/SM_EnemyProjectile.SM_EnemyProjectile"));
+	if (BulletMesh.Succeeded())
 	{
-		MeshComponent->SetStaticMesh(SphereMesh.Object);
+		MeshComponent->SetStaticMesh(BulletMesh.Object);
 	}
 
 	// 红色点光源：不投影，仅用于发光提示，方便在森林场景里看清弹道
@@ -761,8 +846,9 @@ class AMyEnemyProjectile;
  *
  * 组成：
  *  - 根组件（仅用于定位，Actor 原点在木桩底部地面）；
- *  - 圆柱身体 + 横臂 + 方块头（全部用引擎自带 BasicShapes 拼出来，无需额外美术资源）；
- *  - 炮口位置（Muzzle，位于木桩胸口高度，子弹从这里生成）。
+ *  - 训练木桩静态网格（/Game/Meshes/TrainingDummy/SM_TrainingDummy，由 Blender 脚本生成：
+ *    圆木身体 + 左右横臂 + 前伸腿桩 + 头部 + 胸口红白靶心 + 麻绳/铁钉装饰，约 175cm 高、105cm 宽）；
+ *  - 炮口位置（Muzzle，位于木桩胸口靶心高度，子弹从这里生成）。
  *
  * 行为：
  *  - BeginPlay 启动循环定时器，每隔 FireInterval 秒调用 FireAtPlayer；
@@ -792,24 +878,16 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dummy")
 	USceneComponent* RootScene;
 
-	/** 身体：圆柱（引擎 BasicShapes/Cylinder）。 */
+	/** 木桩静态网格（SM_TrainingDummy，原点在脚底，+X 为正面）。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dummy")
-	UStaticMeshComponent* BodyMesh;
+	UStaticMeshComponent* DummyMesh;
 
-	/** 横臂：扁长方块（引擎 BasicShapes/Cube）。 */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dummy")
-	UStaticMeshComponent* ArmsMesh;
-
-	/** 头部：小方块（引擎 BasicShapes/Cube）。 */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dummy")
-	UStaticMeshComponent* HeadMesh;
-
-	/** 子弹生成位置（木桩胸口高度）。 */
+	/** 子弹生成位置（木桩胸口靶心高度）。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dummy")
 	USceneComponent* Muzzle;
 
 	/** 开火间隔（秒）。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dummy|Combat", meta = (ClampMin = "0.2"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dummy|Combat", meta = (ClampMin = "0.5"))
 	float FireInterval;
 
 	/** 首次开火前的额外延迟（秒）；实际首次延迟还会叠加一点随机值，避免多木桩齐射。 */
@@ -821,11 +899,11 @@ protected:
 	float BulletDamage;
 
 	/** 子弹飞行速度（cm/s）。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dummy|Combat", meta = (ClampMin = "100.0"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dummy|Combat", meta = (ClampMin = "50.0"))
 	float BulletSpeed;
 
 	/** 开火距离上限（cm）；玩家超出该距离时不开火。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dummy|Combat", meta = (ClampMin = "100.0"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dummy|Combat", meta = (ClampMin = "50.0"))
 	float FireRange;
 
 	/** 子弹类；默认使用 AMyEnemyProjectile，可在蓝图子类里替换。 */
@@ -872,47 +950,23 @@ AMyDummyTarget::AMyDummyTarget()
 	RootScene = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent = RootScene;
 
-	// 用引擎自带基础网格拼一个“木头人”：圆柱身体 + 横向手臂 + 方块头
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	// 训练木桩静态网格：由 ArtSource/Blender/make_training_dummy.py 生成并经 import_to_ue.py 导入。
+	// 模型原点在脚底、正面朝 +X（与 Actor 前方一致），高约 175cm，宽约 105cm。
+	// 使用复杂碰撞作为简单碰撞（默认），BlockAll 下可被子弹扫掠命中、阻挡移动与射线。
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> DummyMeshAsset(TEXT("/Game/Meshes/TrainingDummy/SM_TrainingDummy.SM_TrainingDummy"));
 
-	// 身体：基础圆柱（直径 100cm、高 100cm），缩放后约 40cm 粗、150cm 高，底部贴地
-	BodyMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
-	BodyMesh->SetupAttachment(RootScene);
-	BodyMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 75.0f));
-	BodyMesh->SetRelativeScale3D(FVector(0.4f, 0.4f, 1.5f));
-	BodyMesh->SetCollisionProfileName(TEXT("BlockAll"));
-	if (CylinderMesh.Succeeded())
+	DummyMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DummyMesh"));
+	DummyMesh->SetupAttachment(RootScene);
+	DummyMesh->SetCollisionProfileName(TEXT("BlockAll"));
+	if (DummyMeshAsset.Succeeded())
 	{
-		BodyMesh->SetStaticMesh(CylinderMesh.Object);
+		DummyMesh->SetStaticMesh(DummyMeshAsset.Object);
 	}
 
-	// 横臂：约 120cm 宽、15cm 厚的扁方块，位于胸口高度
-	ArmsMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Arms"));
-	ArmsMesh->SetupAttachment(RootScene);
-	ArmsMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 110.0f));
-	ArmsMesh->SetRelativeScale3D(FVector(1.2f, 0.15f, 0.15f));
-	ArmsMesh->SetCollisionProfileName(TEXT("BlockAll"));
-	if (CubeMesh.Succeeded())
-	{
-		ArmsMesh->SetStaticMesh(CubeMesh.Object);
-	}
-
-	// 头部：约 30cm 的小方块，放在圆柱顶端
-	HeadMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Head"));
-	HeadMesh->SetupAttachment(RootScene);
-	HeadMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 162.0f));
-	HeadMesh->SetRelativeScale3D(FVector(0.3f));
-	HeadMesh->SetCollisionProfileName(TEXT("BlockAll"));
-	if (CubeMesh.Succeeded())
-	{
-		HeadMesh->SetStaticMesh(CubeMesh.Object);
-	}
-
-	// 子弹生成点：木桩胸口高度
+	// 子弹生成点：木桩胸口靶心高度（模型靶心中心约 104cm）
 	Muzzle = CreateDefaultSubobject<USceneComponent>(TEXT("Muzzle"));
 	Muzzle->SetupAttachment(RootScene);
-	Muzzle->SetRelativeLocation(FVector(0.0f, 0.0f, 115.0f));
+	Muzzle->SetRelativeLocation(FVector(0.0f, 0.0f, 105.0f));
 }
 
 void AMyDummyTarget::BeginPlay()
@@ -952,7 +1006,7 @@ void AMyDummyTarget::FireAtPlayer()
 	}
 
 	// 子弹从胸口炮口位置射向玩家角色胶囊体中心（大致是胸口高度）
-	const FVector MuzzleLocation = Muzzle ? Muzzle->GetComponentLocation() : GetActorLocation() + FVector(0.0f, 0.0f, 115.0f);
+	const FVector MuzzleLocation = Muzzle ? Muzzle->GetComponentLocation() : GetActorLocation() + FVector(0.0f, 0.0f, 105.0f);
 	const FVector TargetLocation = PlayerChar->GetActorLocation();
 	const FVector ToPlayer = TargetLocation - MuzzleLocation;
 
@@ -1161,7 +1215,7 @@ void AdemoGameModeBase::SpawnDummyTargets()
 
 ## 9. 常见坑清单
 
-1. **子弹一出生就消失** → 木桩的 `BlockAll` 网格挡住了自己的子弹。解决：`Launch` 里 `CollisionSphere->IgnoreActorWhenMoving(InInstigator, true)`，并把生成点沿射击方向前移 80cm。
+1. **子弹一出生就消失** → 木桩的 `BlockAll` 网格挡住了自己的子弹。解决：`Launch` 里 `CollisionSphere->IgnoreActorWhenMoving(InInstigator, true)`，并把生成点沿射击方向前移 80cm（要大于模型正面最远伸出的距离，新木桩腿桩尖端约 64cm）。
 2. **子弹穿过玩家/墙壁不触发命中** → 只改了位置但没有开启扫掠，或忘了设置碰撞响应。`AddActorWorldOffset` 必须传 `bSweep = true` 和 `&Hit`，并且根组件要对 `ECC_Pawn` / `ECC_WorldStatic` 设为 `Block`。
 3. **只对 `AMyBaseCharacter` 做 `Cast` 扣血** → 这样接口就白设计了。子弹侧用 `HitActor->Implements<UMyDamageable>()` + `IMyDamageable::Execute_ApplyDamage`；而且 `BlueprintNativeEvent` 的接口函数**不能**直接调用 `ApplyDamage_Implementation`（蓝图子类不会执行蓝图事件）。
 4. **所有木桩同一帧齐射** → 所有木桩 `BeginPlay` 都在同一帧执行，`FirstDelay` 相同就会重叠。加随机相位：`InitialFireDelay + FRand() * FireInterval * 0.5`。
@@ -1169,8 +1223,11 @@ void AdemoGameModeBase::SpawnDummyTargets()
 6. **`SpawnActor` 返回空** → 默认生成碰撞检测会因木桩 `BlockAll` 网格与地面/植被重叠而放弃生成。`SpawnParams.SpawnCollisionHandlingOverride = AlwaysSpawn`。
 7. **`ConstructorHelpers::FObjectFinder` 没用 `static`** → 每次构造都重新查找资产，浪费且在构造函数外使用会出错。写成 `static ConstructorHelpers::FObjectFinder<...> Xxx(...)`。
 8. **首次延迟的随机范围写错** → `FMath::FRand()` 返回 `[0, 1)`，要乘上想要的区间宽度；`InitialFireDelay + FRand() * FireInterval * 0.5` 得到 `[InitialFireDelay, InitialFireDelay + 0.5 * FireInterval)`。另外 `SetTimer` 绑定的 `FireAtPlayer` 是普通成员函数，不需要 `UFUNCTION()`（它不是动态委托回调）。
-9. **在编辑器里没看到木桩** → 木桩不是蓝图资产，Content Browser 里不会有；它们只在运行时由 GameMode 生成。另外编译过新的 C++ 类后要重启编辑器。
+9. **在编辑器里没看到木桩** → 木桩不是蓝图资产，Content Browser 里不会有蓝图类；它们只在运行时由 GameMode 生成（但网格与材质资产在 `Content/Meshes/TrainingDummy/`）。另外编译过新的 C++ 类后要重启编辑器；如果 `DummyMeshAsset.Succeeded()` 为假，检查资产路径 `/Game/Meshes/TrainingDummy/SM_TrainingDummy.SM_TrainingDummy` 是否拼对、资产是否真的在硬盘上。
 10. **头文件只前置声明却在 `.cpp` 里调用成员函数** → 例如 `MyDummyTarget.cpp` 必须 `#include "MyEnemyProjectile.h"` 才能调用 `Bullet->Launch(...)`；前置声明只够声明指针/`TSubclassOf` 成员。
+11. **Blender 导出的木桩正面朝向不对** → FBX 导出设置 `axis_forward="-Y", axis_up="Z"` 时，Blender 的 `+Y` 会变成 UE 的 `-Y`，而 `FireAtPlayer` 里 `SetActorRotation` 让 Actor 的 `+X` 指向玩家。必须在 Blender 里把正面建模在 `+X`（本脚本是建模在 `+Y` 后导出前绕 Z 轴转 -90°），否则靶心和腿桩会朝着玩家背面。
+12. **UE 4.27 Python 脚本调用踩坑** → ① 命令行 `-script="py xxx.py"` 会被 `-script=` 解析成执行代码 `py xxx.py`，报 `NameError: name 'py' is not defined`，应写成 `-script="exec(open('xxx.py', encoding='utf-8').read())"`，并且通过 `.bat`/`cmd /c` 传递避免 PowerShell 引号被吞；② 4.27 的 `AssetImportTask` 没有 `imported_asset_paths` 属性，导入后用 `unreal.load_asset(路径)` 检查即可；③ FBX 导入时 `import_materials=False`，材质需另用 `MaterialFactoryNew` + `MaterialEditingLibrary` 创建并 `mesh.set_material(i, mat)`；④ `get_bounds` 返回的 `origin/extent` 可用来核对模型在 UE 中的真实厘米尺寸与朝向。
+13. **子弹模型、朝向和碰撞对不上** → 子弹 Actor 的旋转是 `Direction.Rotation()`，Actor 的 `+X` 是飞行方向，所以 Blender 里弹头必须建模在 `+X`；导入后 `X ∈ [-19, 15]` 表示弹头在 `+X` 一侧（若正负相反，子弹会倒着飞）。视觉网格 `MeshComponent` 必须保持 `NoCollision`，命中判定交给根组件 `CollisionSphere`；模型已是厘米级尺寸，不要再沿用小球的 `SetRelativeScale3D(0.18f)`，否则飞弹会缩成 6cm。另外 `Bullet_Glow` 的发光靠 UE 材质里连接 `MP_EMISSIVE_COLOR`（脚本中为橙红色 `(14.0, 2.2, 0.35)`），FBX 不携带自发光信息，只靠 Blender 里的发光设置导入 UE 后不会生效。
 
 ---
 
