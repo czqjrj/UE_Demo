@@ -3,6 +3,7 @@
 
 #include "MyPlayerController.h"
 #include "MyUIBase.h"
+#include "MyBaseCharacter.h"
 #include "Blueprint/UserWidget.h"                 // CreateWidget 模板函数
 #include "Camera/PlayerCameraManager.h"          // ViewPitchMin / ViewPitchMax 所在处
 #include "Kismet/KismetSystemLibrary.h"          // QuitGame（走引擎正常退出流程）
@@ -16,8 +17,37 @@ AMyPlayerController::AMyPlayerController()
 
 	// 默认 UI 蓝图生成类；软引用，使用到时才加载
 	WidgetClass = TSoftClassPtr<UMyUIBase>(FSoftObjectPath(TEXT("/Game/BluePrints/bp_ui.bp_ui_C")));
+
+	ControlledCharacter = nullptr;
+	// 注意：构造函数里还没有附身任何 Pawn，GetPawn() 是 nullptr，不能在这里绑定事件。
+	// 事件绑定放在 OnPossess 里，解绑放在 OnUnPossess 里。
 }
 
+AMyBaseCharacter* AMyPlayerController::GetMyBaseCharacter() const
+{
+	// GetPawn() 返回当前被附身的 Pawn（蓝图里是 BP_MyBaseCharacter）；
+	// 用 Cast 做类型安全检查，失败返回 nullptr，不要用 C 风格强转。
+	return Cast<AMyBaseCharacter>(GetPawn());
+}
+
+void AMyPlayerController::OnHealthChanged(float NewHealth, float MaxHealth)
+{
+	// 只负责把最新血量推给 UI（UI 只负责显示）。
+	// 血量归零的处理放在 OnDeath 里：生命值组件保证 OnDeath 只在第一次降到 0 时广播一次。
+	if (UI)
+	{
+		const float Percent = (MaxHealth > 0.0f) ? (NewHealth / MaxHealth) : 0.0f;
+		UI->SetHealthPercent(Percent);
+	}
+}
+
+void AMyPlayerController::OnDeath(AActor* Killer)
+{
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Player killed by %s"), *GetNameSafe(Killer));
+
+	// 死亡：退出游戏（走引擎正常退出流程，与 Quit 按键一致）
+	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+}
 /**
  * 关卡开始时创建并显示 bp_ui，并把相机俯仰限制写入玩家相机管理器。
  *
@@ -56,7 +86,17 @@ void AMyPlayerController::BeginPlay()
 		// 数据由控制器推给 UI。项目暂时没有分数/生命系统，这里先推初始显示值；
 		// 以后接入真实数据时改为读取 Pawn / PlayerState，UMyUIBase 只负责显示。
 		UI->SetScore(0);
-		UI->SetHealthPercent(1.0f);
+
+		// 初始血量：从当前角色身上读取；取不到时退回满血显示
+		float InitialHealthPercent = 1.0f;
+		if (AMyBaseCharacter* MyChar = GetMyBaseCharacter())
+		{
+			if (UMyHealthComponent* Health = MyChar->GetHealthComponent())
+			{
+				InitialHealthPercent = Health->GetHealthPercent();
+			}
+		}
+		UI->SetHealthPercent(InitialHealthPercent);
 	}
 	else
 	{
@@ -70,6 +110,49 @@ void AMyPlayerController::OnPossess(APawn* InPawn)
 
 	// 每次附身新 Pawn 都重新应用一次，保证相机管理器上是本控制器配置的俯仰区间
 	ApplyViewPitchLimits();
+
+	// 防御：如果还残留上一任角色的绑定，先解绑（正常流程 OnUnPossess 已经解过）
+	if (ControlledCharacter && ControlledCharacter != InPawn)
+	{
+		if (UMyHealthComponent* OldHealth = ControlledCharacter->GetHealthComponent())
+		{
+			OldHealth->OnHealthChanged.RemoveDynamic(this, &AMyPlayerController::OnHealthChanged);
+			OldHealth->OnDeath.RemoveDynamic(this, &AMyPlayerController::OnDeath);
+		}
+	}
+
+	// 缓存当前角色并绑定生命值事件。
+	// 必须用 UFUNCTION() 成员函数，且参数签名与 FMyHealthChangedEvent (float NewHealth, float MaxHealth) 一致。
+	ControlledCharacter = Cast<AMyBaseCharacter>(InPawn);
+	if (ControlledCharacter)
+	{
+		if (UMyHealthComponent* Health = ControlledCharacter->GetHealthComponent())
+		{
+			Health->OnHealthChanged.AddUniqueDynamic(this, &AMyPlayerController::OnHealthChanged);
+
+			// 绑定后立即同步一次当前血量（此时 UI 可能还没创建，OnHealthChanged 内部已对 UI 判空）
+			OnHealthChanged(Health->CurrentHealth, Health->MaxHealth);
+
+			// OnDeath 只在生命值第一次降到 0 时广播，不需要也不应该手动调用
+			Health->OnDeath.AddUniqueDynamic(this, &AMyPlayerController::OnDeath);
+		}
+	}
+}
+
+void AMyPlayerController::OnUnPossess()
+{
+	// OnUnPossess 时 GetPawn() 已经是 nullptr，所以用缓存的 ControlledCharacter 解绑
+	if (ControlledCharacter)
+	{
+		if (UMyHealthComponent* Health = ControlledCharacter->GetHealthComponent())
+		{
+			Health->OnHealthChanged.RemoveDynamic(this, &AMyPlayerController::OnHealthChanged);
+			Health->OnDeath.RemoveDynamic(this, &AMyPlayerController::OnDeath);
+		}
+		ControlledCharacter = nullptr;
+	}
+
+	Super::OnUnPossess();
 }
 
 void AMyPlayerController::ApplyViewPitchLimits()

@@ -5,10 +5,12 @@
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "UObject/SoftObjectPtr.h"
+#include "MyHealthComponent.h"
 #include "MyPlayerController.generated.h"
 
-// 前置声明（实现文件里再包含 MyUIBase.h）
+// 前置声明（实现文件里再包含对应头文件）
 class UMyUIBase;
+class AMyBaseCharacter;
 
 /**
  * demo 项目的玩家控制器：UI（bp_ui）与玩家级设置的主持有者。
@@ -37,12 +39,32 @@ public:
 	// 构造函数：设置俯仰限制与默认 UI 蓝图类
 	AMyPlayerController();
 
+	/**
+	 * 生命值变化回调：绑定到 UMyHealthComponent::OnHealthChanged。
+	 * 动态多播委托要求：必须是 UFUNCTION()，参数必须与 FMyHealthChangedEvent 完全一致（float NewHealth, float MaxHealth）。
+	 */
+	UFUNCTION()
+	void OnHealthChanged(float NewHealth, float MaxHealth);
+	/**
+	 * 死亡回调：绑定到 UMyHealthComponent::OnDeath。
+	 * 参数必须与 FMyDeathEvent 一致（AActor* Killer），且必须是 UFUNCTION()。
+	 */
+	UFUNCTION()
+	void OnDeath(AActor* Killer);
+
 protected:
 	// 关卡开始：创建 bp_ui 并加入视口（等价于蓝图里的 Create Widget + Add to Viewport）
 	virtual void BeginPlay() override;
 
 	// 附身到新 Pawn 时调用：重新把俯仰限制写入相机管理器，避免切换 Pawn 后残留旧值
 	virtual void OnPossess(APawn* InPawn) override;
+
+	// 解除附身时调用：从旧角色解绑生命值事件，避免换 Pawn 后旧角色的事件还回调到本控制器
+	virtual void OnUnPossess() override;
+
+	/** 当前已绑定生命值事件的玩家角色（OnUnPossess 时 GetPawn() 已经为 null，所以需要缓存一份用于解绑）。 */
+	UPROPERTY(Transient)
+	AMyBaseCharacter* ControlledCharacter;
 
 	/**
 	 * 把 MinViewPitch / MaxViewPitch 写入玩家相机管理器。
@@ -74,7 +96,13 @@ protected:
 	UPROPERTY(Transient)
 	UMyUIBase* UI;
 
+	// UPROPERTY(Transient)
+	// UMyHealthComponent* HealthComp;
+
 public:
+	/** 获取当前被本控制器附身的玩家角色；尚未附身或 Pawn 不是 AMyBaseCharacter 时返回 nullptr。 */
+	AMyBaseCharacter* GetMyBaseCharacter() const;
+
 	virtual void SetupInputComponent() override;
 
 	UFUNCTION()
