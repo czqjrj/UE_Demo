@@ -16,8 +16,9 @@ class AMyEnemyProjectile;
  *
  * 组成：
  *  - 根组件（仅用于定位，Actor 原点在木桩底部地面）；
- *  - 圆柱身体 + 横臂 + 方块头（全部用引擎自带 BasicShapes 拼出来，无需额外美术资源）；
- *  - 炮口位置（Muzzle，位于木桩胸口高度，子弹从这里生成）。
+ *  - 训练木桩静态网格（/Game/Meshes/TrainingDummy/SM_TrainingDummy，由 Blender 脚本生成：
+ *    圆木身体 + 左右横臂 + 前伸腿桩 + 头部 + 胸口红白靶心 + 麻绳/铁钉装饰，约 175cm 高、105cm 宽）；
+ *  - 炮口位置（Muzzle，位于木桩胸口靶心高度，子弹从这里生成）。
  *
  * 行为：
  *  - BeginPlay 启动循环定时器，每隔 FireInterval 秒调用 FireAtPlayer；
@@ -47,24 +48,16 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dummy")
 	USceneComponent* RootScene;
 
-	/** 身体：圆柱（引擎 BasicShapes/Cylinder）。 */
+	/** 木桩静态网格（SM_TrainingDummy，原点在脚底，+X 为正面）。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dummy")
-	UStaticMeshComponent* BodyMesh;
+	UStaticMeshComponent* DummyMesh;
 
-	/** 横臂：扁长方块（引擎 BasicShapes/Cube）。 */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dummy")
-	UStaticMeshComponent* ArmsMesh;
-
-	/** 头部：小方块（引擎 BasicShapes/Cube）。 */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dummy")
-	UStaticMeshComponent* HeadMesh;
-
-	/** 子弹生成位置（木桩胸口高度）。 */
+	/** 子弹生成位置（木桩胸口靶心高度）。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dummy")
 	USceneComponent* Muzzle;
 
 	/** 开火间隔（秒）。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dummy|Combat", meta = (ClampMin = "0.2"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dummy|Combat", meta = (ClampMin = "0.5"))
 	float FireInterval;
 
 	/** 首次开火前的额外延迟（秒）；实际首次延迟还会叠加一点随机值，避免多木桩齐射。 */
@@ -76,11 +69,11 @@ protected:
 	float BulletDamage;
 
 	/** 子弹飞行速度（cm/s）。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dummy|Combat", meta = (ClampMin = "100.0"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dummy|Combat", meta = (ClampMin = "50.0"))
 	float BulletSpeed;
 
 	/** 开火距离上限（cm）；玩家超出该距离时不开火。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dummy|Combat", meta = (ClampMin = "100.0"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dummy|Combat", meta = (ClampMin = "50.0"))
 	float FireRange;
 
 	/** 子弹类；默认使用 AMyEnemyProjectile，可在蓝图子类里替换。 */

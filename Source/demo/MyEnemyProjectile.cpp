@@ -29,16 +29,17 @@ AMyEnemyProjectile::AMyEnemyProjectile()
 	CollisionSphere->SetGenerateOverlapEvents(false);
 	RootComponent = CollisionSphere;
 
-	// 视觉球体：引擎自带基础球体（直径 100cm），缩放到 18cm 左右
+	// 视觉模型：Blender 制作的飞弹网格（深铁弹体 + 黄铜箍环 + 赤红尾翼 + 橙色发光弹头/尾焰）。
+	// 弹头朝 +X（与 Actor 朝向/飞行方向一致），原点在弹体中心，长约 34cm、宽约 18cm，无需缩放。
+	// 由 ArtSource/Blender/make_enemy_projectile.py 生成、import_projectile_to_ue.py 导入。
 	MeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	MeshComponent->SetupAttachment(CollisionSphere);
 	MeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	MeshComponent->SetRelativeScale3D(FVector(0.18f));
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	if (SphereMesh.Succeeded())
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BulletMesh(TEXT("/Game/Meshes/EnemyProjectile/SM_EnemyProjectile.SM_EnemyProjectile"));
+	if (BulletMesh.Succeeded())
 	{
-		MeshComponent->SetStaticMesh(SphereMesh.Object);
+		MeshComponent->SetStaticMesh(BulletMesh.Object);
 	}
 
 	// 红色点光源：不投影，仅用于发光提示，方便在森林场景里看清弹道

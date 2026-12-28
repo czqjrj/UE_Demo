@@ -43,11 +43,11 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 protected:
-	/** 碰撞球：作为根组件，负责扫掠命中检测（半径比视觉球略大，容错更好）。 */
+	/** 碰撞球：作为根组件，负责扫掠命中检测（半径 15cm，略大于弹体，容错更好）。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Projectile")
 	USphereComponent* CollisionSphere;
 
-	/** 视觉球体（/Engine/BasicShapes/Sphere），不参与碰撞。 */
+	/** 视觉模型（/Game/Meshes/EnemyProjectile/SM_EnemyProjectile，Blender 制作的飞弹，弹头朝 +X），不参与碰撞。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Projectile")
 	UStaticMeshComponent* MeshComponent;
 
