@@ -19,3 +19,8 @@ Saved/
 # OS
 Thumbs.db
 .DS_Store
+
+# Blender 自动备份
+*.blend1
+*.blend2
+*.BLEND1
