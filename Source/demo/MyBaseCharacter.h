@@ -70,6 +70,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Combat")
 	void EndAttack();
 
+	/**
+	 * 攻击伤害判定：在角色前方做一次球形扫掠，对命中的 IMyDamageable 目标调用 Execute_ApplyDamage。
+	 * 由 Attack() 里的 AttackHitDelay 延迟定时器触发；正式项目更推荐用动画通知在命中帧调用。
+	 */
+	void DoAttackHit();
+
 	/** IMyDamageable 实现：把伤害转交给 HealthComponent 处理。 */
 	virtual void ApplyDamage_Implementation(float DamageAmount, AActor* DamageInstigator) override;
 
@@ -91,6 +97,22 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
 	TSoftObjectPtr<UAnimSequenceBase> AttackAnimation;
+
+	/** 一次近战挥击的伤害值。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat", meta = (ClampMin = "0.0"))
+	float AttackDamage;
+
+	/** 攻击判定距离（cm）：从角色中心沿正前方扫掠多远。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat", meta = (ClampMin = "1.0"))
+	float AttackRange;
+
+	/** 攻击判定球体半径（cm）：越大越容易扫到目标。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat", meta = (ClampMin = "1.0"))
+	float AttackRadius;
+
+	/** 按下攻击后到伤害判定生效的延迟（秒）：0.5 秒 ≈ 挥拳命中帧，应小于 AttackDuration。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat", meta = (ClampMin = "0.0"))
+	float AttackHitDelay;
 
 	/** 鼠标滚轮每滚动一格，相机臂长的变化量（厘米）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
@@ -119,6 +141,9 @@ private:
 
 	/** 攻击复位定时器句柄（Attack 里启动，EndAttack 触发后自动失效）。 */
 	FTimerHandle AttackTimerHandle;
+
+	/** 攻击伤害判定定时器句柄（Attack 里启动，DoAttackHit 触发后自动失效）。 */
+	FTimerHandle AttackHitTimerHandle;
 
 	/** 攻击动画加载失败时的兜底时长（秒），与 Fight 动画原始长度一致。 */
 	float AttackFallbackDuration;

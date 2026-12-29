@@ -6,6 +6,9 @@
 #include "GameFramework/SpringArmComponent.h"   // SpringArm 组件（相机臂）
 #include "Animation/AnimSequenceBase.h"        // 读取攻击动画播放长度
 #include "UObject/SoftObjectPath.h"            // FSoftObjectPath
+#include "Engine/World.h"                      // SweepMultiByChannel
+#include "CollisionQueryParams.h"              // FCollisionQueryParams
+#include "CollisionShape.h"                    // FCollisionShape
 
 // 构造函数：只设置默认参数，不创建组件。
 // SpringArm / Camera / Mesh 都由蓝图 BP_MyBaseCharacter 提供，C++ 侧只在运行时查找。
@@ -25,6 +28,11 @@ AMyBaseCharacter::AMyBaseCharacter()
 
 	// 攻击状态与动画资产：默认 /Game/Anims/Fight，可在蓝图 Class Defaults 的 Combat 分类里替换
 	bIsAttacking = false;
+	// 近战数值：一次挥击 25 伤害，判定球沿正前方扫 160cm、半径 45cm，按下 0.5 秒后判定命中
+	AttackDamage = 25.0f;
+	AttackRange = 160.0f;
+	AttackRadius = 45.0f;
+	AttackHitDelay = 0.5f;
 	AttackAnimation = TSoftObjectPtr<UAnimSequenceBase>(FSoftObjectPath(TEXT("/Game/Anims/Fight.Fight")));
 	// 仅在资产加载失败时使用；正常情况下 AttackDuration 会在 BeginPlay 里按动画长度覆盖
 	AttackFallbackDuration = 4.67f;
@@ -127,8 +135,10 @@ void AMyBaseCharacter::Zoom(float Value)
 }
 
 /**
- * 攻击：置 bIsAttacking = true，并启动一个 AttackDuration 秒的一次性定时器，
- * 到点后调用 EndAttack 复位。动画蓝图检测到 bIsAttacking 为 true 时切到 Attack 状态播放 Fight。
+ * 攻击：置 bIsAttacking = true，并启动两个一次性定时器：
+ *  - AttackDuration 秒后调 EndAttack 复位（时长来自攻击动画资产的播放长度）；
+ *  - AttackHitDelay 秒后调 DoAttackHit 做一次伤害判定（≈ 挥拳命中帧）。
+ * 动画蓝图检测到 bIsAttacking 为 true 时切到 Attack 状态播放 Fight。
  * 攻击进行中再次按下会被忽略（防止连发打断动画）。
  */
 void AMyBaseCharacter::Attack()
@@ -138,18 +148,75 @@ void AMyBaseCharacter::Attack()
 		return;
 	}
 
+	// 已经死了就别再挥拳了（死亡后生命值组件会忽略后续伤害）
+	if (HealthComponent && HealthComponent->IsDead())
+	{
+		return;
+	}
+
 	bIsAttacking = true;
 
 	// 一次性定时器：AttackDuration 秒后复位攻击状态（时长来自攻击动画资产的播放长度）
 	const float Duration = (AttackDuration > 0.0f) ? AttackDuration : AttackFallbackDuration;
 	GetWorldTimerManager().SetTimer(AttackTimerHandle, this, &AMyBaseCharacter::EndAttack, Duration, false);
+
+	// 伤害判定不在按下瞬间发生，而是等 AttackHitDelay 秒后（≈ 挥拳命中帧）触发一次。
+	// 简化版用定时器；正式做法可换成 AnimNotify，让判定和动画真正对齐。
+	GetWorldTimerManager().SetTimer(AttackHitTimerHandle, this, &AMyBaseCharacter::DoAttackHit, AttackHitDelay, false);
 }
 
 // 攻击结束：复位状态标记，动画蓝图随之切回普通移动/待机状态
 void AMyBaseCharacter::EndAttack()
 {
 	GetWorldTimerManager().ClearTimer(AttackTimerHandle);
+	GetWorldTimerManager().ClearTimer(AttackHitTimerHandle);
 	bIsAttacking = false;
+}
+
+/**
+ * 攻击命中判定：在角色前方做一次球形扫掠（SweepMultiByChannel），
+ * 命中的所有 Actor 里去重、只挑实现了 IMyDamageable 的目标，逐个调 Execute_ApplyDamage。
+ *
+ * 为什么用 ECC_Pawn 通道：木桩是 BlockAll，未来的人形敌人通常是 Pawn 碰撞配置，
+ * 它们对 Pawn 通道都是 Block；WorldStatic 的树/墙也会被扫到，但不实现接口，自然被忽略。
+ */
+void AMyBaseCharacter::DoAttackHit()
+{
+	UWorld* World = GetWorld();
+	if (!World || (HealthComponent && HealthComponent->IsDead()))
+	{
+		return;
+	}
+
+	const FVector Start = GetActorLocation();
+	const FVector End = Start + GetActorForwardVector() * AttackRange;
+	const FCollisionShape SweepShape = FCollisionShape::MakeSphere(AttackRadius);
+
+	// 忽略自己；用默认简单碰撞即可，不需要精确到骨骼
+	FCollisionQueryParams QueryParams(TEXT("PlayerAttack"), false, this);
+	QueryParams.AddIgnoredActor(this);
+
+	TArray<FHitResult> HitResults;
+	World->SweepMultiByChannel(HitResults, Start, End, FQuat::Identity, ECC_Pawn, SweepShape, QueryParams);
+
+	// 同一个 Actor 可能被多个碰撞体/多次命中：一次挥击对同一目标只结算一次
+	TSet<AActor*> DamagedActors;
+	for (const FHitResult& Hit : HitResults)
+	{
+		AActor* HitActor = Hit.GetActor();
+		if (!HitActor || DamagedActors.Contains(HitActor))
+		{
+			continue;
+		}
+		DamagedActors.Add(HitActor);
+
+		// 只认接口：木桩和玩家都实现了 IMyDamageable；树、墙、地面不实现，跳过
+		if (HitActor->Implements<UMyDamageable>())
+		{
+			IMyDamageable::Execute_ApplyDamage(HitActor, AttackDamage, this);
+			UE_LOG(LogTemp, Log, TEXT("[Combat] Player hit %s for %.1f"), *GetNameSafe(HitActor), AttackDamage);
+		}
+	}
 }
 
 // IMyDamageable 实现：把伤害转交给 HealthComponent（扣血、广播事件都在组件里）

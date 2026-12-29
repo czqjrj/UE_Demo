@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>战斗循环 03 · 木桩定时开火 → 子弹命中 → 玩家掉血到死亡</title>
+<style>
+/* 战斗循环教程（CombatLoop）样式 —— 已内嵌进每个 HTML，单篇拷走也能直接打开 */
+:root {
+  --bg: #f5f6f8;
+  --card: #ffffff;
+  --text: #1f2328;
+  --muted: #5b6470;
+  --border: #e3e6ea;
+  --accent: #b45309;
+  --code-bg: #1e222a;
+  --code-text: #e6e9ef;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  line-height: 1.8;
+  font-size: 16px;
+}
+.page { max-width: 940px; margin: 0 auto; padding: 28px 20px 80px; }
+
+/* 页头 */
+header.hero {
+  background: linear-gradient(135deg, #1f2937, #374151);
+  color: #fff;
+  border-radius: 14px;
+  padding: 26px 30px 22px;
+  margin-bottom: 22px;
+}
+header.hero .series {
+  font-size: 13px;
+  letter-spacing: .08em;
+  color: #fbbf24;
+  margin-bottom: 6px;
+}
+header.hero h1 { margin: 0 0 8px; font-size: 27px; line-height: 1.4; }
+header.hero p { margin: 6px 0; color: #d1d5db; font-size: 15px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.chips a {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  text-decoration: none;
+  font-size: 13px;
+  border: 1px solid rgba(255, 255, 255, .18);
+}
+.chips a:hover { background: rgba(255, 255, 255, .25); }
+.chips a.cur { background: #f59e0b; color: #111827; border-color: #f59e0b; font-weight: 600; }
+
+/* 正文卡片 */
+main.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 6px 30px 24px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .03);
+}
+h2 {
+  margin: 34px 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--border);
+  font-size: 22px;
+  line-height: 1.4;
+}
+h3 { margin: 24px 0 8px; font-size: 18px; line-height: 1.45; }
+h4 { margin: 18px 0 6px; font-size: 16px; }
+p { margin: 10px 0; }
+ul, ol { padding-left: 24px; }
+li { margin: 5px 0; }
+a { color: var(--accent); }
+
+/* 行内代码与代码块 */
+code {
+  font-family: "Cascadia Code", Consolas, "SFMono-Regular", Menlo, monospace;
+  font-size: .92em;
+  background: #eef0f3;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+pre {
+  background: var(--code-bg);
+  color: var(--code-text);
+  padding: 14px 16px;
+  border-radius: 10px;
+  overflow-x: auto;
+  line-height: 1.6;
+  font-size: 13.5px;
+  margin: 12px 0;
+}
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+
+/* 表格 */
+table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14.5px; }
+th, td { border: 1px solid var(--border); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: #f3f4f6; font-weight: 600; }
+tr:nth-child(even) td { background: #fafbfc; }
+
+/* 提示框 */
+blockquote {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-left: 4px solid #f59e0b;
+  background: #fffbeb;
+  border-radius: 0 8px 8px 0;
+  color: #4b5563;
+}
+blockquote p { margin: 4px 0; }
+.note, .warn, .tip {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border-left: 4px solid;
+  font-size: 15px;
+}
+.note { background: #eff6ff; border-color: #3b82f6; }
+.warn { background: #fef2f2; border-color: #ef4444; }
+.tip { background: #ecfdf5; border-color: #10b981; }
+.note p, .warn p, .tip p { margin: 4px 0; }
+
+/* 目录 */
+nav.toc {
+  background: #f9fafb;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  padding: 10px 22px 12px;
+  margin: 14px 0 4px;
+  font-size: 14.5px;
+}
+nav.toc .toc-title { font-weight: 600; margin: 2px 0 4px; }
+nav.toc ol { margin: 4px 0; padding-left: 22px; }
+nav.toc a { text-decoration: none; }
+nav.toc a:hover { text-decoration: underline; }
+
+footer {
+  margin-top: 26px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+footer a { color: var(--muted); }
+
+@media (max-width: 640px) {
+  main.card { padding: 4px 16px 18px; }
+  header.hero { padding: 20px 18px 16px; }
+  header.hero h1 { font-size: 22px; }
+}
+@media print {
+  body { background: #fff; }
+  main.card { border: none; box-shadow: none; }
+  header.hero { background: #1f2937 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="hero">
+  <div class="series">UE 4.27 · 战斗循环教程 · 03 / 05</div>
+  <h1>木桩定时开火 → 子弹命中 → 掉血到死</h1>
+  <p>一句话：木桩每 3 秒朝你打一发子弹，子弹飞过来撞上就扣 10 滴血，扣到 0 你就退出游戏。</p>
+  <p>这一篇只讲这一条线；想看“子弹还能怎么发”，去 <a href="04_ProjectileLaunchMethods.html" style="color:#fcd34d">04 扩展篇</a>。</p>
+  <nav class="chips">
+    <a href="01_HealthComponent.html">01 生命值</a>
+    <a href="02_PlayerControllerHealthUI.html">02 控制器与血条</a>
+    <a class="cur" href="03_DummyTargetsAndProjectiles.html">03 木桩与飞弹</a>
+    <a href="04_ProjectileLaunchMethods.html">04 子弹发射方式</a>
+    <a href="05_PlayerAttackAndHitDetection.html">05 玩家攻击与命中</a>
+  </nav>
+</header>
+
+<main class="card">
+
+<nav class="toc">
+  <div class="toc-title">目录</div>
+  <ol>
+    <li><a href="#sec1">一条线，三个类</a></li>
+    <li><a href="#sec2">AMyEnemyProjectile：会飞、会撞、会扣血的子弹</a></li>
+    <li><a href="#sec3">AMyDummyTarget：定时开火的木桩（含 SetTimer 精读）</a></li>
+    <li><a href="#sec4">AdemoGameModeBase：开局摆 3 个木桩</a></li>
+    <li><a href="#sec5">模型从哪来：Blender → UE</a></li>
+    <li><a href="#sec6">编译与验证</a></li>
+    <li><a href="#sec7">常见坑</a></li>
+    <li><a href="#sec8">小练习</a></li>
+    <li><a href="#sec9">扩展学习：子弹发射的其它方式</a></li>
+    <li><a href="#appendix">附录：这版砍掉了什么，为啥</a></li>
+  </ol>
+</nav>
+
+<!-- 1 -->
+<section id="sec1">
+<h2>1. 一条线，三个类</h2>
+<pre><code>AdemoGameModeBase::BeginPlay
+   └─ SpawnDummyTargets()          在玩家周围摆 3 个 AMyDummyTarget
+        ▼
+AMyDummyTarget::BeginPlay
+   └─ SetTimer(FireAtPlayer, FireInterval, 循环)      每 3 秒一发
+        ▼
+AMyDummyTarget::FireAtPlayer
+   └─ SpawnActor&lt;AMyEnemyProjectile&gt; → Bullet-&gt;Launch(方向, 速度, 伤害, 木桩)
+        ▼
+AMyEnemyProjectile::ProjectileMovement（UProjectileMovementComponent）
+   └─ 每帧按 Velocity 自动扫掠位移；撞到挡路的东西 → OnProjectileStop
+        └─ 命中实现了 IMyDamageable 的 Actor（玩家）
+             └─ IMyDamageable::Execute_ApplyDamage(玩家, 伤害, 木桩)
+                  ▼
+             UMyHealthComponent::ApplyDamage        （教程 01）
+                  ├─ OnHealthChanged → 血条下降        （教程 02）
+                  └─ 血量第一次到 0 → OnDeath → QuitGame</code></pre>
+
+<table>
+  <tr><th>类</th><th>谁造它</th><th>只干一件事</th></tr>
+  <tr><td><code>AMyDummyTarget</code></td><td>GameMode 运行时生成（也能直接拖进关卡）</td><td><strong>什么时候、朝哪开火</strong></td></tr>
+  <tr><td><code>AMyEnemyProjectile</code></td><td>木桩生成</td><td><strong>怎么飞、撞到谁、扣多少血</strong></td></tr>
+  <tr><td><code>AdemoGameModeBase</code></td><td>引擎按 <code>GlobalDefaultGameMode</code> 创建</td><td><strong>开局把木桩摆好</strong></td></tr>
+</table>
+<p>三个类谁也不越界：木桩不知道扣血的细节，子弹不知道谁是“玩家”（只认 <code>IMyDamageable</code> 门牌），GameMode 不知道打架的细节。</p>
+</section>
+
+<!-- 2 -->
+<section id="sec2">
+<h2>2. AMyEnemyProjectile：会飞、会撞、会扣血的子弹</h2>
+<p>现在的子弹靠引擎自带的 <strong><code>UProjectileMovementComponent</code></strong> 飞，不再自己手写 <code>Tick</code> 挪位置。</p>
+
+<h3>2.1 三个组件</h3>
+<table>
+  <tr><th>组件</th><th>类型</th><th>干什么的</th></tr>
+  <tr><td><code>CollisionSphere</code></td><td><code>USphereComponent</code></td><td>根组件 + 碰撞球：只挡 <code>Pawn</code> 和 <code>WorldStatic</code>，其它通道一律不理</td></tr>
+  <tr><td><code>MeshComponent</code></td><td><code>UStaticMeshComponent</code></td><td>显示 <code>SM_EnemyProjectile</code> 飞弹模型，不参与碰撞，纯好看</td></tr>
+  <tr><td><code>ProjectileMovement</code></td><td><code>UProjectileMovementComponent</code></td><td>每帧自动挪位置、扫掠碰撞、把弹头转向速度方向</td></tr>
+</table>
+
+<h3>2.2 构造函数</h3>
+<pre><code>// Actor 本身不需要 Tick，位移由 ProjectileMovementComponent 自己的 Tick 驱动
+PrimaryActorTick.bCanEverTick = false;
+
+// 碰撞球当根组件：先 Ignore 所有通道，再只挡住 Pawn（玩家）和 WorldStatic（地形/树/墙）
+CollisionSphere = CreateDefaultSubobject&lt;USphereComponent&gt;(TEXT("CollisionSphere"));
+CollisionSphere-&gt;InitSphereRadius(15.0f);
+CollisionSphere-&gt;SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+CollisionSphere-&gt;SetCollisionObjectType(ECC_WorldDynamic);
+CollisionSphere-&gt;SetCollisionResponseToAllChannels(ECR_Ignore);
+CollisionSphere-&gt;SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+CollisionSphere-&gt;SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+RootComponent = CollisionSphere;
+
+// 外观：Blender 做的飞弹模型，弹头已经在 +X（= 飞行方向），不缩放、不参与碰撞
+MeshComponent = CreateDefaultSubobject&lt;UStaticMeshComponent&gt;(TEXT("Mesh"));
+MeshComponent-&gt;SetupAttachment(CollisionSphere);
+MeshComponent-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+static ConstructorHelpers::FObjectFinder&lt;UStaticMesh&gt; BulletMesh(TEXT("/Game/Meshes/EnemyProjectile/SM_EnemyProjectile.SM_EnemyProjectile"));
+if (BulletMesh.Succeeded())
+{
+	MeshComponent-&gt;SetStaticMesh(BulletMesh.Object);
+}
+
+// 投射物移动组件：自动做扫掠位移和命中停止，替代手写 Tick 里的 AddActorWorldOffset
+ProjectileMovement = CreateDefaultSubobject&lt;UProjectileMovementComponent&gt;(TEXT("ProjectileMovement"));
+ProjectileMovement-&gt;UpdatedComponent = CollisionSphere;
+ProjectileMovement-&gt;Velocity = FVector::ZeroVector;       // 还没 Launch 前不移动
+ProjectileMovement-&gt;InitialSpeed = 0.0f;                  // 0 = 组件初始化时不覆盖 Velocity，速度完全由 Launch() 写入
+ProjectileMovement-&gt;MaxSpeed = 0.0f;                      // 引擎只在 MaxSpeed&gt;0 时才钳速度，0 = 不封顶
+ProjectileMovement-&gt;bInitialVelocityInLocalSpace = false; // Launch 写入的是世界空间速度
+ProjectileMovement-&gt;ProjectileGravityScale = 0.0f;        // 0 = 平飞；设 1.0 会受重力下坠
+ProjectileMovement-&gt;bRotationFollowsVelocity = true;      // 弹头始终朝飞行方向
+ProjectileMovement-&gt;bShouldBounce = false;                // 命中立即停下，触发 OnProjectileStop
+ProjectileMovement-&gt;bSweepCollision = true;               // 扫掠碰撞：按“起点→终点线段”检测，高速也不会穿透目标</code></pre>
+
+<h3>2.3 绑上“停下来”的喇叭</h3>
+<p>在 <code>BeginPlay</code> 里把 <code>OnProjectileStop</code> 绑好。忘了绑，子弹撞了也不会扣血、不会销毁。</p>
+<pre><code>void AMyEnemyProjectile::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// bShouldBounce = false 时，第一次阻挡命中就会触发 OnProjectileStop
+	if (ProjectileMovement)
+	{
+		ProjectileMovement-&gt;OnProjectileStop.AddDynamic(this, &amp;AMyEnemyProjectile::OnProjectileStop);
+	}
+}</code></pre>
+
+<h3>2.4 起飞：<code>Launch</code></h3>
+<p>木桩 <code>SpawnActor</code> 之后紧接着调它，一次把速度、伤害、发射者和两样“保险”设好。</p>
+<pre><code>void AMyEnemyProjectile::Launch(const FVector&amp; Direction, float InSpeed, float InDamage, AActor* InInstigator)
+{
+	// 把方向换算成世界空间速度，ProjectileMovement 每帧按它自动移动
+	if (ProjectileMovement)
+	{
+		ProjectileMovement-&gt;Velocity = Direction.GetSafeNormal() * InSpeed;
+	}
+
+	Damage = InDamage;
+	DamageInstigator = InInstigator;
+
+	// 把发射者（木桩）加入扫掠忽略列表，否则子弹刚出膛就撞在木桩自己身上
+	if (InInstigator)
+	{
+		CollisionSphere-&gt;IgnoreActorWhenMoving(InInstigator, true);
+	}
+
+	SetLifeSpan(6.0f);   // 6 秒没撞到东西就自己消失
+}</code></pre>
+
+<h3>2.5 命中回调：<code>OnProjectileStop</code></h3>
+<p><code>ProjectileMovement</code> 扫掠撞到挡路的东西后停下，广播 <code>OnProjectileStop</code>。回调里两件事：能受伤的就扣血，然后销毁自己。</p>
+<pre><code>void AMyEnemyProjectile::OnProjectileStop(const FHitResult&amp; ImpactResult)
+{
+	AActor* HitActor = ImpactResult.GetActor();
+
+	// 只认接口，不认类型：实现了 IMyDamageable 的目标才扣血
+	if (HitActor &amp;&amp; HitActor-&gt;Implements&lt;UMyDamageable&gt;())
+	{
+		IMyDamageable::Execute_ApplyDamage(HitActor, Damage, DamageInstigator.Get());
+	}
+
+	// 无论撞到玩家、树还是墙，子弹都销毁（撞墙时上面不会扣血）
+	Destroy();
+}</code></pre>
+
+<h3>2.6 抓住这 5 点就够</h3>
+<ol>
+  <li><strong><code>UpdatedComponent = CollisionSphere</code> + <code>Velocity</code></strong>：<code>UProjectileMovementComponent</code> 会去挪 <code>UpdatedComponent</code> 所属的 Actor，并用碰撞球做扫掠；<code>Launch</code> 只负责写 <code>Velocity</code>，不用再手写 <code>Tick</code>。</li>
+  <li><strong><code>ProjectileGravityScale = 0</code> 就是平飞</strong>：改成 <code>1.0f</code> 子弹就会受重力往下掉；<code>bShouldBounce = true</code> 加上 <code>Bounciness</code>、<code>Friction</code> 能做反弹；<code>HomingTargetComponent</code> 能做追踪。</li>
+  <li><strong><code>bShouldBounce = false</code> + <code>OnProjectileStop</code></strong>：第一次被挡住就触发 <code>OnProjectileStop</code>；开了反弹的话，要等子弹弹到停下才触发 Stop（想每次反弹都处理就用 <code>OnProjectileBounce</code>）。旧的“手写 Tick 扫掠”实现也值得读一遍，见 <a href="04_ProjectileLaunchMethods.html">教程 04</a>。</li>
+  <li><strong><code>IgnoreActorWhenMoving</code></strong>：UE 4.27 里把某个 Actor 加进“移动忽略名单”就是这个函数（<code>USphereComponent</code> 没有 <code>MoveIgnoreActorAdd</code> 这种成员）。</li>
+  <li><strong><code>Implements&lt;UMyDamageable&gt;()</code> + <code>Execute_ApplyDamage</code></strong>：<code>BlueprintNativeEvent</code> 的接口函数不能直接 <code>HitActor-&gt;ApplyDamage(...)</code>，也不能调 <code>_Implementation</code>，带 <code>Execute_</code> 前缀才会连蓝图里重写的那份也一起照顾到；<code>DamageInstigator</code> 用 <code>TWeakObjectPtr</code>，子弹只记“谁开的枪”，不拖着木桩不让它销毁。</li>
+</ol>
+</section>
+
+<!-- 3 -->
+<section id="sec3">
+<h2>3. AMyDummyTarget：定时开火的木桩</h2>
+
+<p class="note">后续变化：<a href="05_PlayerAttackAndHitDetection.html">05 篇</a> 给木桩加了第 4 个组件 <code>UMyHealthComponent</code> 并实现了 <code>IMyDamageable</code>，木桩现在也能挨打；本节仍按 03 篇当时的三个场景组件来讲。</p>
+
+<h3>3.1 三个组件</h3>
+<p>一个管定位（原点在脚底），一个显示木桩模型，一个是胸口的子弹出生点。</p>
+<pre><code>RootScene = CreateDefaultSubobject&lt;USceneComponent&gt;(TEXT("Root"));
+RootComponent = RootScene;
+
+static ConstructorHelpers::FObjectFinder&lt;UStaticMesh&gt; DummyMeshAsset(TEXT("/Game/Meshes/TrainingDummy/SM_TrainingDummy.SM_TrainingDummy"));
+DummyMesh = CreateDefaultSubobject&lt;UStaticMeshComponent&gt;(TEXT("DummyMesh"));
+DummyMesh-&gt;SetupAttachment(RootScene);
+DummyMesh-&gt;SetCollisionProfileName(TEXT("BlockAll"));
+if (DummyMeshAsset.Succeeded())
+{
+	DummyMesh-&gt;SetStaticMesh(DummyMeshAsset.Object);
+}
+
+Muzzle = CreateDefaultSubobject&lt;USceneComponent&gt;(TEXT("Muzzle"));
+Muzzle-&gt;SetupAttachment(RootScene);
+Muzzle-&gt;SetRelativeLocation(FVector(0.0f, 0.0f, 105.0f));   // 胸口靶心高度</code></pre>
+
+<h3>3.2 定好节奏：一个循环定时器</h3>
+<pre><code>void AMyDummyTarget::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// 1 秒后开第一发，之后每 FireInterval 秒一发
+	if (FireInterval &gt; 0.0f)
+	{
+		GetWorldTimerManager().SetTimer(FireTimerHandle, this, &amp;AMyDummyTarget::FireAtPlayer, FireInterval, true, 1.0f);
+	}
+}</code></pre>
+
+<h4>精读：<code>SetTimer</code> 这一行</h4>
+<pre><code>GetWorldTimerManager().SetTimer(
+    FireTimerHandle,                   // ① 句柄
+    this,                              // ② 绑定对象
+    &amp;AMyDummyTarget::FireAtPlayer,     // ③ 回调函数
+    FireInterval,                      // ④ 周期（秒）
+    true,                              // ⑤ 是否循环
+    1.0f                               // ⑥ 首次延迟（秒）
+);</code></pre>
+<p>对应的引擎签名在 <code>TimerManager.h</code> 里：</p>
+<pre><code>SetTimer(FTimerHandle&amp; Handle, UObject* Obj, 成员函数指针 Method,
+         float InRate, bool bLoop = false, float InFirstDelay = -1.f);
+// 内部：InternalSetTimer(Handle, FTimerDelegate::CreateUObject(Obj, Method), Rate, Loop, FirstDelay);</code></pre>
+<table>
+  <tr><th>#</th><th>参数</th><th>干嘛的（大白话）</th><th>本项目取值</th></tr>
+  <tr><td>①</td><td><code>FireTimerHandle</code></td><td>定时器的“取号牌”。以后 <code>ClearTimer</code> 停表、<code>IsTimerActive</code> / <code>GetTimerRemaining</code> 查状态，都靠它。之所以存成成员（在 <code>MyDummyTarget.h</code> 里），就是为了以后能操作；<code>FTimerHandle</code> 就是个普通 struct，不需要 <code>UPROPERTY</code></td><td>成员变量</td></tr>
+  <tr><td>②③</td><td><code>this</code> + <code>&amp;AMyDummyTarget::FireAtPlayer</code></td><td>回调，要求签名是 <code>void()</code>。委托里存的是 <code>this</code> 的<strong>弱引用</strong></td><td><code>FireAtPlayer()</code> 正好没参数</td></tr>
+  <tr><td>④</td><td><code>FireInterval</code></td><td>周期（秒）。<code>InternalSetTimer</code> 只在 <code>InRate &gt; 0</code> 时才会建定时器，否则把句柄置成无效——所以前面的 <code>if (FireInterval &gt; 0.0f)</code> 同时也在防 <code>Developer</code> 面板里被人填成 0</td><td>默认 <code>3.0f</code></td></tr>
+  <tr><td>⑤</td><td><code>true</code></td><td><code>bLoop</code>：反复触发；<code>false</code> 就是只响一次的“延时调用”</td><td>循环开火</td></tr>
+  <tr><td>⑥</td><td><code>1.0f</code></td><td><code>InFirstDelay</code>：<strong>第一次</strong>触发要等多久，之后还是按周期走（源码里 <code>FirstDelay = (InFirstDelay &gt;= 0) ? InFirstDelay : InRate</code>；不写就默认等于周期）</td><td>1 秒，给玩家一点开局反应时间</td></tr>
+</table>
+<p>3 个木桩都走这一行，时间线是：</p>
+<pre><code>t = 0.0s  BeginPlay → SetTimer
+t = 1.0s  第 1 发
+t = 4.0s  第 2 发
+t = 7.0s  第 3 发 …</code></pre>
+<p>第 ⑥ 个参数只影响第一发；因为 3 个木桩同一帧 <code>BeginPlay</code>、参数又一样，所以它们会<strong>同帧齐射</strong>（日志里 <code>MyDummyTarget_0</code> 和 <code>_1</code> 永远在同一毫秒掉血；想错开见小练习第 3 题）。</p>
+<p>四个必知性质：</p>
+<ul>
+  <li><strong>World 在推，不占 Actor Tick</strong>：<code>GetWorldTimerManager()</code> 拿的是当前 World 的 <code>FTimerManager</code>，由 World 每帧 Tick 推着走——所以 <code>bCanEverTick = false</code> 照样开火，还比每帧自己累加 <code>DeltaTime</code> 省事。</li>
+  <li><strong>游戏暂停，定时器也暂停</strong>：<code>LevelTick.cpp</code> 里只有 <code>!bIsPaused</code> 才会调 <code>TimerManager.Tick</code>。</li>
+  <li><strong>Actor 销毁了也安全</strong>：委托是 <code>this</code> 的弱引用，对象没了以后 <code>IsBound()</code> 变 false，循环定时器不再续期（<code>TimerManager.cpp:914</code>），回调也不会打到已经销毁的对象上——所以不用写 <code>EndPlay</code> 去清。哪天要做“立刻停火 / 反复用同一个木桩”，再显式 <code>ClearTimer(FireTimerHandle)</code>。</li>
+  <li><strong>同一个句柄再 <code>SetTimer</code> 会把旧的顶掉</strong>（源码先 <code>InternalClearTimer</code> 再重建）；<strong>不能写在构造函数里</strong>（那会儿还没有 World），标准位置就是 <code>BeginPlay</code>。</li>
+</ul>
+<p>其它常用写法（知道有就行）：</p>
+<pre><code>FTimerManager&amp; TM = GetWorldTimerManager();
+TM.IsTimerActive(FireTimerHandle);                   // 还在跑吗
+TM.GetTimerRemaining(FireTimerHandle);               // 距下一发还剩几秒
+TM.PauseTimer(FireTimerHandle);                      // 暂停（UnPauseTimer 恢复）
+TM.ClearTimer(FireTimerHandle);                      // 停止
+TM.SetTimer(Handle, this, &amp;X::Y, 2.0f, false, 0.5f); // 0.5 秒后只触发一次
+TM.SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this]() { /* 带参/任意逻辑 */ }), 3.f, true, 1.f);</code></pre>
+
+<h3>3.3 开一枪：<code>FireAtPlayer</code></h3>
+<p>四步：检查配置 → 找玩家 → 生成子弹 → 交给子弹飞。</p>
+<pre><code>void AMyDummyTarget::FireAtPlayer()
+{
+	if (!ProjectileClass)
+	{
+		return;
+	}
+
+	// 只打 0 号玩家；关卡里的玩家是 BP_MyBaseCharacter（父类 AMyBaseCharacter）
+	AMyBaseCharacter* PlayerChar = Cast&lt;AMyBaseCharacter&gt;(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (!PlayerChar)
+	{
+		return;
+	}
+
+	// 从胸口瞄准玩家 Actor 原点（胶囊中心 ≈ 胸口高度），弹道基本水平
+	const FVector Start = Muzzle-&gt;GetComponentLocation();
+	const FVector Direction = (PlayerChar-&gt;GetActorLocation() - Start).GetSafeNormal();
+
+	SetActorRotation(FRotator(0.0f, Direction.Rotation().Yaw, 0.0f));   // 木桩转身面向玩家
+
+	// 出膛点前移 80cm（木桩最向前伸出约 64cm），子弹一生成就在模型外面
+	const FVector SpawnLocation = Start + Direction * 80.0f;
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.Owner = this;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	AMyEnemyProjectile* Bullet = GetWorld()-&gt;SpawnActor&lt;AMyEnemyProjectile&gt;(ProjectileClass, SpawnLocation, Direction.Rotation(), SpawnParams);
+	if (Bullet)
+	{
+		Bullet-&gt;Launch(Direction, BulletSpeed, BulletDamage, this);   // 伤害记在子弹上，命中时由子弹扣血
+	}
+}</code></pre>
+
+<h3>3.4 能调的参数就这 4 个</h3>
+<p>都在 <code>Dummy|Combat</code> 分类里，做蓝图子类时直接改：</p>
+<table>
+  <tr><th>参数</th><th>默认值</th><th>意思</th></tr>
+  <tr><td><code>FireInterval</code></td><td>3.0 秒</td><td>开火间隔</td></tr>
+  <tr><td><code>BulletDamage</code></td><td>10.0</td><td>每发伤害（玩家 100 血 → 10 发致死）</td></tr>
+  <tr><td><code>BulletSpeed</code></td><td>1500 cm/s</td><td>弹速（8～13 米要飞 0.5～0.9 秒，躲得掉）</td></tr>
+  <tr><td><code>ProjectileClass</code></td><td><code>AMyEnemyProjectile</code></td><td>子弹类，可换成别的子类</td></tr>
+</table>
+</section>
+
+<!-- 4 -->
+<section id="sec4">
+<h2>4. AdemoGameModeBase：开局摆 3 个木桩</h2>
+<p>不改 <code>.umap</code>，运行时按固定偏移摆，简单直观。</p>
+<pre><code>const FVector2D DummyOffsets[] = {
+	FVector2D(700.0f, -450.0f),   FVector2D(700.0f, 450.0f),     // 近处左右
+	FVector2D(1100.0f, 650.0f),                                  // 远处右
+};
+
+void AdemoGameModeBase::SpawnDummyTargets()
+{
+	APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!PlayerPawn)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Combat] SpawnDummyTargets: no player pawn, skip spawning dummies"));
+		return;
+	}
+
+	// 玩家原点是胶囊中心，木桩原点在脚底 → 往下挪半个胶囊高度
+	const FVector PlayerLocation = PlayerPawn-&gt;GetActorLocation();
+	const float FootZ = PlayerLocation.Z - PlayerPawn-&gt;GetSimpleCollisionHalfHeight();
+
+	for (const FVector2D&amp; Offset : DummyOffsets)
+	{
+		const FVector SpawnLocation(PlayerLocation.X + Offset.X, PlayerLocation.Y + Offset.Y, FootZ);
+
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+		GetWorld()-&gt;SpawnActor&lt;AMyDummyTarget&gt;(AMyDummyTarget::StaticClass(), SpawnLocation, FRotator::ZeroRotator, SpawnParams);
+	}
+}</code></pre>
+<p>两个要点：</p>
+<ul>
+  <li><strong><code>BeginPlay</code> 时玩家已经上身了</strong>：关卡里的 <code>BP_MyBaseCharacter</code> 设了 <code>AutoPossess Player0</code>，所以 <code>GetPlayerPawn(0)</code> 直接能用。</li>
+  <li><strong>出生朝向给 <code>ZeroRotator</code> 就行</strong>：木桩开火时会自己 <code>SetActorRotation</code> 转向玩家。</li>
+</ul>
+</section>
+
+<!-- 5 -->
+<section id="sec5">
+<h2>5. 模型从哪来：Blender → UE</h2>
+<p>两个模型都不是拿引擎基础几何体拼的，而是 Blender 脚本生成、命令行导入 UE：</p>
+<table>
+  <tr><th>东西</th><th>Blender 脚本</th><th>UE 导入脚本</th><th>产出资产</th></tr>
+  <tr><td>木桩（约 175cm 高，原点在脚底，正面朝 +X）</td><td><code>ArtSource/Blender/make_training_dummy.py</code></td><td><code>import_to_ue.py</code></td><td><code>Content/Meshes/TrainingDummy/SM_TrainingDummy</code> + 6 个材质</td></tr>
+  <tr><td>子弹（约 34cm 长，弹头朝 +X，原点在弹体中心）</td><td><code>ArtSource/Blender/make_enemy_projectile.py</code></td><td><code>import_projectile_to_ue.py</code></td><td><code>Content/Meshes/EnemyProjectile/SM_EnemyProjectile</code> + 4 个材质</td></tr>
+</table>
+<p>游戏代码不会用基础几何体去“拼”模型，也不会用代码生成网格：<code>AMyEnemyProjectile</code> 只在构造函数里用 <code>ConstructorHelpers::FObjectFinder</code> 把 <code>SM_EnemyProjectile.uasset</code> 加载进来赋给 <code>MeshComponent</code>；Blender 脚本只是离线做 <code>.uasset</code> 的工具。</p>
+<p>改了脚本 / 想换配色时，重跑一遍：</p>
+<pre><code>$blender = "D:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
+$uecmd   = "D:\Program Files\UE_4.27\Engine\Binaries\Win64\UE4Editor-Cmd.exe"
+$proj    = "E:\UE_PROJECTS\UE_Demo\demo.uproject"
+
+&amp; $blender --background --factory-startup --python "E:\UE_PROJECTS\UE_Demo\ArtSource\Blender\make_training_dummy.py"
+&amp; $uecmd $proj -run=pythonscript -script="exec(open('E:/UE_PROJECTS/UE_Demo/ArtSource/Blender/import_to_ue.py', encoding='utf-8').read())" -unattended -nosplash -nullrhi -nopause
+
+&amp; $blender --background --factory-startup --python "E:\UE_PROJECTS\UE_Demo\ArtSource\Blender\make_enemy_projectile.py"
+&amp; $uecmd $proj -run=pythonscript -script="exec(open('E:/UE_PROJECTS/UE_Demo/ArtSource/Blender/import_projectile_to_ue.py', encoding='utf-8').read())" -unattended -nosplash -nullrhi -nopause</code></pre>
+<p>记住几条约定，模型和代码就能对上：</p>
+<ol>
+  <li><strong>正面 / 弹头朝 Blender 的 <code>+X</code></strong>：用 <code>axis_forward="-Y", axis_up="Z"</code> 导出时，Blender 的 <code>+X</code> 会变成 UE 的 <code>+X</code>；而 Actor 的 <code>+X</code> 正好是 <code>SetActorRotation</code> / <code>Direction.Rotation()</code> 的朝向，所以木桩的正面和弹头都会自然对着玩家。</li>
+  <li><strong>Blender 用米，UE 用厘米</strong>：<code>apply_unit_scale=True</code> 会自动换算，代码里不用再缩放网格。</li>
+  <li><strong>原点位置写进代码约定</strong>：木桩原点必须在脚底（方便贴地摆），子弹原点在弹体中心（和碰撞球同心）。</li>
+  <li><strong>材质不在 FBX 里</strong>：导入脚本会在 <code>Materials/</code> 下建简单材质并按槽名绑上去（子弹的橙色发光弹头靠 UE 材质里连 <code>MP_EMISSIVE_COLOR</code>，FBX 带不了自发光）。</li>
+</ol>
+</section>
+
+<!-- 6 -->
+<section id="sec6">
+<h2>6. 编译与验证</h2>
+<pre><code>&amp; "D:\Program Files\UE_4.27\Engine\Build\BatchFiles\Build.bat" demoEditor Win64 Development "E:\UE_PROJECTS\UE_Demo\demo.uproject" -waitmutex</code></pre>
+<ul>
+  <li>增删过 <code>UPROPERTY</code> 成员（本篇删掉了 <code>FireRange</code>、<code>InitialFireDelay</code>、<code>GlowLight</code>、<code>LifeSeconds</code>）<strong>必须重启编辑器</strong>，热重载 / 实时编码在这种改动上靠不住。</li>
+  <li>编辑器开着时，链接会被 <code>UE4Editor-demo*.dll</code> 占住，报 <code>Unable to delete hot-reload file</code> 或 <code>Cannot open ... dll</code>：先关编辑器再编译。</li>
+</ul>
+<p>编辑器里看：打开 <code>Content/NewMap</code> 点 Play → 前方出现 3 个木头桩子（圆木身体、斜伸的手臂、红白胸口靶心）→ 1 秒后开始有橙色发光弹头的飞弹飞过来 → 每中一发血条 -10% → 站着不动大概 12 秒死掉退游戏。左右移动（A / D）能躲，因为子弹是直线飞的实体。</p>
+<blockquote><p>3 个木桩每 3 秒<strong>同帧齐射</strong>，所以一轮最多同时吃 3 发 = 30 点伤害；不过远处那个常被树挡下来，日志里一般只有近处两个木桩各命中一发。</p></blockquote>
+<p>不想开编辑器也能验证整条线：</p>
+<pre><code>$log = "$env:TEMP\demo_smoke.log"
+$argList = @(
+    "E:\UE_PROJECTS\UE_Demo\demo.uproject",
+    "/Game/NewMap",
+    "-game", "-nullrhi", "-nosound", "-unattended", "-log",
+    "-abslog=$log"
+)
+$p = Start-Process -FilePath "D:\Program Files\UE_4.27\Engine\Binaries\Win64\UE4Editor.exe" -ArgumentList $argList -PassThru
+$p.WaitForExit(90000) | Out-Null
+Select-String -Path $log -Pattern '\[Combat\]|\[Health\]' | ForEach-Object { $_.Line }</code></pre>
+<p>改成 <code>UProjectileMovementComponent</code> 后的实测输出（编译通过；进程退出码 0，约 12 秒死亡后自动退出）：</p>
+<pre><code>[Combat] Spawned 3 dummy targets around player
+[Health] ... took 10.0 damage from MyDummyTarget_1 -&gt; 90.0/100.0
+[Health] ... took 10.0 damage from MyDummyTarget_0 -&gt; 80.0/100.0
+...（每发 -10，共 10 发；两个近处木桩每轮各命中一发）
+[Health] ... took 10.0 damage from MyDummyTarget_1 -&gt; 10.0/100.0
+[Health] ... took 10.0 damage from MyDummyTarget_0 -&gt; 0.0/100.0
+[Combat] Player killed by MyDummyTarget_0</code></pre>
+</section>
+
+<!-- 7 -->
+<section id="sec7">
+<h2>7. 常见坑</h2>
+<ol>
+  <li><strong>子弹一出生就没了</strong> → 木桩的 <code>BlockAll</code> 把自己挡了。解决：<code>Launch</code> 里 <code>IgnoreActorWhenMoving(InInstigator, true)</code>，再把出生点沿射击方向前移 80cm（大于木桩最向前伸出的 64cm）。</li>
+  <li><strong>子弹穿人 / 穿墙</strong> → <code>bSweepCollision</code> 被关了、<code>UpdatedComponent</code> 没指向 <code>CollisionSphere</code>，或者碰撞球对 <code>Pawn</code> / <code>WorldStatic</code> 没设成 <code>Block</code>。</li>
+  <li><strong>子弹不动</strong> → <code>Launch</code> 里忘了写 <code>ProjectileMovement-&gt;Velocity = Direction * InSpeed</code>；或者把 <code>InitialSpeed</code> 设成大于 0，它会去覆盖 <code>Velocity</code> 的大小（本项目把 <code>InitialSpeed</code> 保持为 0，只写 <code>Velocity</code>）。</li>
+  <li><strong>命中了不掉血 / 不销毁</strong> → 忘了在 <code>BeginPlay</code> 里 <code>OnProjectileStop.AddDynamic(...)</code>；或者把 <code>bShouldBounce</code> 设成了 <code>true</code>，第一次碰撞只会弹一下，不会触发 Stop。扣血还得靠 <code>Implements&lt;UMyDamageable&gt;()</code> + <code>Execute_ApplyDamage</code>。</li>
+  <li><strong>木桩悬空 / 陷地里</strong> → 本篇直接拿玩家脚底高度当基准，森林地形一起伏就会有点悬空。要贴地就加一条向下的 <code>LineTraceSingleByChannel(ECC_WorldStatic)</code> 取命中点的 Z（见小练习 1）。</li>
+  <li><strong>木桩没生成 / 子弹没生成</strong> → 默认的生成碰撞检测会因为和地形重叠而拒绝生成，要设 <code>SpawnCollisionHandlingOverride = AlwaysSpawn</code>。</li>
+  <li><strong>看不到模型，还是灰白方块 / 小球</strong> → 编辑器没重启、没加载新 DLL，或者 <code>ConstructorHelpers</code> 的资产路径写错了（<code>Content/...</code> 对应 <code>/Game/...</code>，子弹应该是 <code>/Game/Meshes/EnemyProjectile/SM_EnemyProjectile.SM_EnemyProjectile</code>）。</li>
+  <li><strong><code>ConstructorHelpers::FObjectFinder</code> 没写 <code>static</code></strong> → 每次构造都重新查一遍资产；它只该出现在构造函数里。</li>
+  <li><strong>改了 C++ 类成员，编辑器里没反应</strong> → 重启编辑器（别指望热重载处理组件增删）。</li>
+  <li><strong>木桩不开火</strong> → <code>FireInterval &lt;= 0</code>（<code>InternalSetTimer</code> 对 <code>InRate &lt;= 0</code> 直接忽略，还会把已有句柄清掉）；或者 <code>SetTimer</code> 写进了构造函数（那会儿还没有 World）；想叠“多个定时器”也不行——同一句柄重复 <code>SetTimer</code> 会先清掉旧的。</li>
+</ol>
+</section>
+
+<!-- 8 -->
+<section id="sec8">
+<h2>8. 小练习</h2>
+<ol>
+  <li><strong>贴地摆</strong>：把 <code>SpawnDummyTargets</code> 里的 <code>FootZ</code> 换成一次向下射线命中的地面高度，木桩就不悬空了（大概 8 行代码）。</li>
+  <li><strong>让木桩也能被打死</strong>：这一步已在 <a href="05_PlayerAttackAndHitDetection.html">05 篇</a> 实现（加 <code>UMyHealthComponent</code>、实现 <code>IMyDamageable</code>、<code>OnDeath</code> 里 <code>Destroy()</code>）。你可以在此基础上继续加：木桩血条、击杀后 5 秒原地重生。</li>
+  <li><strong>错开齐射</strong>：现在 3 个木桩同一刻开火。把 <code>BeginPlay</code> 里的首次延迟加一点随机：<code>1.0f + FMath::FRand() * FireInterval * 0.5f</code>。</li>
+  <li><strong>换子弹外观</strong>：只改 <code>ArtSource/Blender/make_enemy_projectile.py</code> 里的半径 / 长度 / 颜色，重跑脚本导入，代码一行不用动。</li>
+  <li><strong>体验抛射和反弹</strong>：把构造函数里的 <code>ProjectileGravityScale</code> 改成 <code>1.0f</code> 看子弹下坠；再把 <code>bShouldBounce</code> 改成 <code>true</code> 并绑定 <code>OnProjectileBounce</code>，体会 <code>Bounce</code> 和 <code>Stop</code> 的区别。</li>
+  <li><strong>试试其它发射方式</strong>：读 <a href="04_ProjectileLaunchMethods.html">教程 04</a>，自己实现一个 Hitscan 或者物理冲量版本，比比手感和性能。</li>
+</ol>
+</section>
+
+<!-- 9 -->
+<section id="sec9">
+<h2>9. 扩展学习：子弹发射的其它方式</h2>
+<p>本项目选了 <code>UProjectileMovementComponent</code>，但真做游戏时会按武器类型挑方案。下面是速览，完整原理和参考代码在 <a href="04_ProjectileLaunchMethods.html">04 子弹发射的其它方式</a>：</p>
+<table>
+  <tr><th>方式</th><th>核心做法</th><th>适合</th></tr>
+  <tr><td><code>UProjectileMovementComponent</code>（本项目）</td><td>给组件设 <code>Velocity</code>，<code>OnProjectileStop</code> 回调处理命中</td><td>直线飞弹、火箭、可配重力 / 反弹 / 追踪</td></tr>
+  <tr><td>手写 <code>Tick</code> + 扫掠</td><td><code>Tick</code> 里 <code>AddActorWorldOffset(..., true, &amp;Hit)</code></td><td>学习原理、完全自定义移动</td></tr>
+  <tr><td>物理模拟 + 冲量 / 速度</td><td>碰撞球开 <code>SimulatePhysics</code>，<code>SetPhysicsLinearVelocity</code> / <code>AddImpulse</code></td><td>手雷、可推倒的场景物、受爆炸影响的弹体</td></tr>
+  <tr><td>Hitscan 射线</td><td><code>LineTraceSingleByChannel</code> 或 <code>SweepSingleByChannel</code>，瞬间出结果</td><td>步枪 / 机枪 / 霰弹枪、不需要飞行时间的子弹</td></tr>
+  <tr><td>对象池 / 管理器</td><td>预先建好并复用子弹，或者一个管理器批量更新、只管渲染</td><td>弹幕游戏、大量子弹、性能敏感</td></tr>
+  <tr><td>追踪 / 曲线弹</td><td><code>HomingTargetComponent</code> + <code>HomingAccelerationMagnitude</code>，或手动 <code>VInterpTo</code></td><td>导弹、法术弹、曲线轨迹</td></tr>
+</table>
+</section>
+
+<!-- appendix -->
+<section id="appendix">
+<h2>附录：这版砍掉了什么，为啥</h2>
+<table>
+  <tr><th>被砍掉的东西</th><th>原来干嘛的</th><th>为啥能砍</th></tr>
+  <tr><td><code>FireRange</code> 射程判断</td><td>玩家跑远就停火</td><td>子弹 6 秒存活 / 1500cm/s，天然最多飞 90 米；教学链路用不上</td></tr>
+  <tr><td><code>InitialFireDelay</code> + 随机错峰</td><td>3 个木桩别一起开火</td><td>纯观感优化，代码里多一个参数和一行随机</td></tr>
+  <tr><td>向下贴地射线 + <code>PlayerStart</code> 兜底</td><td>起伏地形摆得稳、没角色也能生成</td><td>关卡里玩家一定在、地面大致平，先用最简单的“玩家脚底高度”</td></tr>
+  <tr><td>红色点光源 <code>GlowLight</code></td><td>森林里看清弹道</td><td>换 Blender 模型后弹头本身就是自发光材质</td></tr>
+  <tr><td><code>LifeSeconds</code> 参数</td><td>超时回收</td><td>改成 <code>SetLifeSpan(6.0f)</code> 一行，少一个成员</td></tr>
+</table>
+</section>
+
+</main>
+
+<footer>
+  战斗循环教程 03 · 完 ｜ 上一篇：<a href="02_PlayerControllerHealthUI.html">02 控制器、血条与死亡</a> ｜ 下一篇：<a href="04_ProjectileLaunchMethods.html">04 子弹发射的其它方式</a>
+</footer>
+
+</div>
+</body>
+</html>

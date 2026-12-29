@@ -3,6 +3,7 @@
 #include "MyDummyTarget.h"
 #include "MyEnemyProjectile.h"
 #include "MyBaseCharacter.h"
+#include "MyHealthComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -49,6 +50,10 @@ AMyDummyTarget::AMyDummyTarget()
 	Muzzle = CreateDefaultSubobject<USceneComponent>(TEXT("Muzzle"));
 	Muzzle->SetupAttachment(RootScene);
 	Muzzle->SetRelativeLocation(FVector(0.0f, 0.0f, 105.0f));
+
+	// 生命值组件：让木桩也能挨打（01 篇的组件原样复用），玩家 AttackDamage = 25 时两下打掉
+	HealthComponent = CreateDefaultSubobject<UMyHealthComponent>(TEXT("HealthComponent"));
+	HealthComponent->MaxHealth = 50.0f;
 }
 
 /**
@@ -62,11 +67,42 @@ void AMyDummyTarget::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// 血量第一次归零时收尾（生命值组件保证 OnDeath 只广播一次）
+	if (HealthComponent)
+	{
+		HealthComponent->OnDeath.AddUniqueDynamic(this, &AMyDummyTarget::HandleDeath);
+	}
+
 	// 循环定时器：1 秒后开第一发，之后每 FireInterval 秒一发（几个木桩之间没有错峰，会同帧齐射）
 	if (FireInterval > 0.0f)
 	{
 		GetWorldTimerManager().SetTimer(FireTimerHandle, this, &AMyDummyTarget::FireAtPlayer, FireInterval, true, 1.0f);
 	}
+}
+
+// IMyDamageable 实现：把伤害转交给 HealthComponent（扣血、广播事件、死亡判定都在组件里）
+void AMyDummyTarget::ApplyDamage_Implementation(float DamageAmount, AActor* DamageInstigator)
+{
+	// 友军伤害保护：木桩的子弹只打玩家。子弹只认 IMyDamageable 接口，不区分阵营；
+	// 不加这层判断的话，远处木桩的流弹会命中近处木桩，甚至替玩家自动加分。
+	if (Cast<AMyDummyTarget>(DamageInstigator))
+	{
+		return;
+	}
+
+	if (HealthComponent)
+	{
+		HealthComponent->ApplyDamage(DamageAmount, DamageInstigator);
+	}
+}
+
+// 死亡收尾：停止开火并销毁自己（GameMode 也订阅了 OnDeath，会在这之后收到广播并加分）
+void AMyDummyTarget::HandleDeath(AActor* Killer)
+{
+	UE_LOG(LogTemp, Log, TEXT("[Combat] %s destroyed by %s"), *GetNameSafe(this), *GetNameSafe(Killer));
+
+	GetWorldTimerManager().ClearTimer(FireTimerHandle);
+	Destroy();
 }
 
 /**

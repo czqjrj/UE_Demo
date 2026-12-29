@@ -4,6 +4,8 @@
 #include "MyPlayerController.h"
 #include "MyUIBase.h"
 #include "MyBaseCharacter.h"
+#include "demoGameModeBase.h"                    // GetAuthGameMode + OnScoreChanged / GetScore
+#include "Engine/World.h"                        // GetWorld()->GetAuthGameMode
 #include "Blueprint/UserWidget.h"                 // CreateWidget 模板函数
 #include "Camera/PlayerCameraManager.h"          // ViewPitchMin / ViewPitchMax 所在处
 #include "Kismet/KismetSystemLibrary.h"          // QuitGame（走引擎正常退出流程）
@@ -12,8 +14,8 @@
 AMyPlayerController::AMyPlayerController()
 {
 	// 俯仰限制：最多低头 45°、最多抬头 45°（可在派生 PC 蓝图 Class Defaults 的 Camera 分类里改）
-	MinViewPitch = -45.0f;
-	MaxViewPitch = 45.0f;
+	MinViewPitch = -30.0f;
+	MaxViewPitch = 30.0f;
 
 	// 默认 UI 蓝图生成类；软引用，使用到时才加载
 	WidgetClass = TSoftClassPtr<UMyUIBase>(FSoftObjectPath(TEXT("/Game/BluePrints/bp_ui.bp_ui_C")));
@@ -61,6 +63,18 @@ void AMyPlayerController::OnDeath(AActor* Killer)
 }
 
 /**
+ * 分数变化回调（由 AdemoGameModeBase::OnScoreChanged 广播触发）。
+ * 和血量事件一样，只负责把最新数值推给 UI；UI 为空时安全跳过。
+ */
+void AMyPlayerController::OnScoreChanged(int32 NewScore)
+{
+	if (UI)
+	{
+		UI->SetScore(NewScore);
+	}
+}
+
+/**
  * 关卡开始时创建并显示 bp_ui，并把相机俯仰限制写入玩家相机管理器。
  *
  * 等价于蓝图节点流程：
@@ -95,9 +109,18 @@ void AMyPlayerController::BeginPlay()
 		// 加入视口显示
 		UI->AddToViewport();
 
-		// 分数目前还没有数据来源，先推 0；以后接入分数系统时改为读取 PlayerState。
+		// 分数由 GameMode 统一管理：先订阅分数变化事件，再主动读一次当前总分同步初始值
+		// （和血量一样：事件只管“之后的变化”，订阅方要自己补初始值）。
 		// UMyUIBase 只负责显示，数值一律由本控制器推给它。
-		UI->SetScore(0);
+		if (AdemoGameModeBase* GameMode = GetWorld()->GetAuthGameMode<AdemoGameModeBase>())
+		{
+			GameMode->OnScoreChanged.AddUniqueDynamic(this, &AMyPlayerController::OnScoreChanged);
+			UI->SetScore(GameMode->GetScore());
+		}
+		else
+		{
+			UI->SetScore(0);
+		}
 
 		// 初始血量：主动从当前角色身上读取一次（不能只等事件，原因见教程 01/02）；
 		// 角色或组件取不到时退回满血显示

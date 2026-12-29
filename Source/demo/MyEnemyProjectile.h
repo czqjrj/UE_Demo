@@ -30,7 +30,7 @@ class UProjectileMovementComponent;
  *  4. 6 秒没撞到任何东西也会自动销毁（SetLifeSpan），不会留在场景里。
  *
  * 旧版是手写 Tick + AddActorWorldOffset 自己扫掠，现改用引擎组件；
- * 两种方案的对比见 Docs/CombatLoop/04_ProjectileLaunchMethods.md。
+ * 两种方案的对比见 Docs/CombatLoop/04_ProjectileLaunchMethods.html。
  */
 UCLASS()
 class DEMO_API AMyEnemyProjectile : public AActor

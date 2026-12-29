@@ -4,6 +4,7 @@
 #include "demoGameModeBase.h"
 #include "MyPlayerController.h"
 #include "MyDummyTarget.h"
+#include "MyHealthComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
@@ -28,6 +29,9 @@ AdemoGameModeBase::AdemoGameModeBase()
 	// 玩家角色由关卡里摆放的 BP_MyBaseCharacter（AutoPossess Player0）提供，
 	// 关掉 GameMode 的默认 Pawn 生成，避免没摆角色时退回生成一个 ADefaultPawn。
 	DefaultPawnClass = nullptr;
+
+	ScorePerKill = 10;
+	Score = 0;
 }
 
 void AdemoGameModeBase::BeginPlay()
@@ -37,11 +41,32 @@ void AdemoGameModeBase::BeginPlay()
 	SpawnDummyTargets();
 }
 
+/** 加分并广播新总分；Delta 为 0 时不广播，避免无意义的 UI 刷新。 */
+void AdemoGameModeBase::AddScore(int32 Delta)
+{
+	if (Delta == 0)
+	{
+		return;
+	}
+
+	Score += Delta;
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Score = %d"), Score);
+	OnScoreChanged.Broadcast(Score);
+}
+
+/** 任意一个木桩血量归零时都会走到这里（OnDeath 只广播一次，所以不会重复加分）。 */
+void AdemoGameModeBase::HandleDummyDeath(AActor* Killer)
+{
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Dummy killed by %s, score +%d"), *GetNameSafe(Killer), ScorePerKill);
+	AddScore(ScorePerKill);
+}
+
 /**
  * SpawnDummyTargets：按 DummyOffsets 把木桩摆到玩家四周（BeginPlay 里只调用一次）。
  *
  * 位置 = 玩家 XY + 预设水平偏移，Z 对齐到玩家脚底；
  * 出生朝向随便给，木桩第一次开火时会自己转向玩家。
+ * 生成后把每个木桩的 OnDeath 绑到 HandleDummyDeath，木桩被打死时 GameMode 自动加分。
  */
 void AdemoGameModeBase::SpawnDummyTargets()
 {
@@ -68,7 +93,15 @@ void AdemoGameModeBase::SpawnDummyTargets()
 		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
 		// 出生朝向随便给（木桩开火时会自己转向玩家）
-		GetWorld()->SpawnActor<AMyDummyTarget>(AMyDummyTarget::StaticClass(), SpawnLocation, FRotator::ZeroRotator, SpawnParams);
+		AMyDummyTarget* Dummy = GetWorld()->SpawnActor<AMyDummyTarget>(AMyDummyTarget::StaticClass(), SpawnLocation, FRotator::ZeroRotator, SpawnParams);
+		if (Dummy)
+		{
+			// 订阅木桩的死亡事件：谁打死的（Killer）由生命值组件原样传过来，这里只负责加分
+			if (UMyHealthComponent* DummyHealth = Dummy->GetHealthComponent())
+			{
+				DummyHealth->OnDeath.AddUniqueDynamic(this, &AdemoGameModeBase::HandleDummyDeath);
+			}
+		}
 	}
 
 	// 打一条日志，方便在 -game 冒烟测试里确认木桩确实摆出来了

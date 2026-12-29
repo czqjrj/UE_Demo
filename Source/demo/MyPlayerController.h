@@ -19,6 +19,7 @@ class AMyBaseCharacter;
  *  - UI：创建并持有 bp_ui，把游戏数据推给 UI（UI 自己只负责显示）
  *  - 生命值：附身时订阅当前角色的 UMyHealthComponent 事件（OnPossess 绑定 / OnUnPossess 解绑），
  *    血量变化时更新 UI 血条，角色死亡时退出游戏
+ *  - 分数：订阅 AdemoGameModeBase::OnScoreChanged，分数变化时推给 UI（初始值在 BeginPlay 主动读一次）
  *  - 相机俯仰限制：PlayerCameraManager 是每个玩家一份的，MinViewPitch / MaxViewPitch 在这里配置
  *  - 会话级输入：Quit 退出游戏（角色切换/重生不影响这些操作）
  *
@@ -65,6 +66,14 @@ public:
 	 */
 	UFUNCTION()
 	void OnDeath(AActor* Killer);
+
+	/**
+	 * 分数变化回调：在 BeginPlay 创建 UI 后绑定到 AdemoGameModeBase::OnScoreChanged。
+	 * 参数必须与 FMyScoreChangedEvent 一致（int32 NewScore），且必须是 UFUNCTION()。
+	 * 本函数只把新分数推给 UI；分数本身由 GameMode 持有。
+	 */
+	UFUNCTION()
+	void OnScoreChanged(int32 NewScore);
 
 protected:
 	// 关卡开始：创建 bp_ui 并加入视口（等价于蓝图里的 Create Widget + Add to Viewport），并同步初始血量

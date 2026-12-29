@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>战斗循环 05 · 玩家攻击：按 T 打木桩、扣血、加分</title>
+<style>
+/* 战斗循环教程（CombatLoop）样式 —— 已内嵌进每个 HTML，单篇拷走也能直接打开 */
+:root {
+  --bg: #f5f6f8;
+  --card: #ffffff;
+  --text: #1f2328;
+  --muted: #5b6470;
+  --border: #e3e6ea;
+  --accent: #b45309;
+  --code-bg: #1e222a;
+  --code-text: #e6e9ef;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  line-height: 1.8;
+  font-size: 16px;
+}
+.page { max-width: 940px; margin: 0 auto; padding: 28px 20px 80px; }
+
+/* 页头 */
+header.hero {
+  background: linear-gradient(135deg, #1f2937, #374151);
+  color: #fff;
+  border-radius: 14px;
+  padding: 26px 30px 22px;
+  margin-bottom: 22px;
+}
+header.hero .series {
+  font-size: 13px;
+  letter-spacing: .08em;
+  color: #fbbf24;
+  margin-bottom: 6px;
+}
+header.hero h1 { margin: 0 0 8px; font-size: 27px; line-height: 1.4; }
+header.hero p { margin: 6px 0; color: #d1d5db; font-size: 15px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.chips a {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  text-decoration: none;
+  font-size: 13px;
+  border: 1px solid rgba(255, 255, 255, .18);
+}
+.chips a:hover { background: rgba(255, 255, 255, .25); }
+.chips a.cur { background: #f59e0b; color: #111827; border-color: #f59e0b; font-weight: 600; }
+
+/* 正文卡片 */
+main.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 6px 30px 24px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .03);
+}
+h2 {
+  margin: 34px 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--border);
+  font-size: 22px;
+  line-height: 1.4;
+}
+h3 { margin: 24px 0 8px; font-size: 18px; line-height: 1.45; }
+h4 { margin: 18px 0 6px; font-size: 16px; }
+p { margin: 10px 0; }
+ul, ol { padding-left: 24px; }
+li { margin: 5px 0; }
+a { color: var(--accent); }
+
+/* 行内代码与代码块 */
+code {
+  font-family: "Cascadia Code", Consolas, "SFMono-Regular", Menlo, monospace;
+  font-size: .92em;
+  background: #eef0f3;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+pre {
+  background: var(--code-bg);
+  color: var(--code-text);
+  padding: 14px 16px;
+  border-radius: 10px;
+  overflow-x: auto;
+  line-height: 1.6;
+  font-size: 13.5px;
+  margin: 12px 0;
+}
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+
+/* 表格 */
+table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14.5px; }
+th, td { border: 1px solid var(--border); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: #f3f4f6; font-weight: 600; }
+tr:nth-child(even) td { background: #fafbfc; }
+
+/* 提示框 */
+blockquote {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-left: 4px solid #f59e0b;
+  background: #fffbeb;
+  border-radius: 0 8px 8px 0;
+  color: #4b5563;
+}
+blockquote p { margin: 4px 0; }
+.note, .warn, .tip {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border-left: 4px solid;
+  font-size: 15px;
+}
+.note { background: #eff6ff; border-color: #3b82f6; }
+.warn { background: #fef2f2; border-color: #ef4444; }
+.tip { background: #ecfdf5; border-color: #10b981; }
+.note p, .warn p, .tip p { margin: 4px 0; }
+
+/* 目录 */
+nav.toc {
+  background: #f9fafb;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  padding: 10px 22px 12px;
+  margin: 14px 0 4px;
+  font-size: 14.5px;
+}
+nav.toc .toc-title { font-weight: 600; margin: 2px 0 4px; }
+nav.toc ol { margin: 4px 0; padding-left: 22px; }
+nav.toc a { text-decoration: none; }
+nav.toc a:hover { text-decoration: underline; }
+
+footer {
+  margin-top: 26px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+footer a { color: var(--muted); }
+
+@media (max-width: 640px) {
+  main.card { padding: 4px 16px 18px; }
+  header.hero { padding: 20px 18px 16px; }
+  header.hero h1 { font-size: 22px; }
+}
+@media print {
+  body { background: #fff; }
+  main.card { border: none; box-shadow: none; }
+  header.hero { background: #1f2937 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="hero">
+  <div class="series">UE 4.27 · 战斗循环教程 · 05 / 05</div>
+  <h1>玩家攻击：按 T 打木桩、扣血、加分</h1>
+  <p>一句话：按 T 挥拳 → 0.5 秒后在前方扫一下 → 扫到木桩就扣 25 血 → 两下打碎 → 加 10 分 → 屏幕上的分数跟着变。</p>
+  <p>前面 01–04 篇里都是“木桩打玩家”。这一篇把方向反过来，顺手把 02 篇留的“分数占位”接上真数据。</p>
+  <nav class="chips">
+    <a href="01_HealthComponent.html">01 生命值</a>
+    <a href="02_PlayerControllerHealthUI.html">02 控制器与血条</a>
+    <a href="03_DummyTargetsAndProjectiles.html">03 木桩与飞弹</a>
+    <a href="04_ProjectileLaunchMethods.html">04 子弹发射方式</a>
+    <a class="cur" href="05_PlayerAttackAndHitDetection.html">05 玩家攻击与命中</a>
+  </nav>
+</header>
+
+<main class="card">
+
+<nav class="toc">
+  <div class="toc-title">目录</div>
+  <ol>
+    <li><a href="#sec1">这一篇要做出什么</a></li>
+    <li><a href="#sec2">先看全链路</a></li>
+    <li><a href="#sec3">木桩也能挨打：组件 + 接口直接复用</a></li>
+    <li><a href="#sec4">玩家攻击：按下 T 之后发生什么</a></li>
+    <li><a href="#sec5">击杀加分：GameMode → 控制器 → UI</a></li>
+    <li><a href="#sec6">完整流程串一遍</a></li>
+    <li><a href="#sec7">编译与验证</a></li>
+    <li><a href="#sec8">常见坑</a></li>
+    <li><a href="#sec9">小练习</a></li>
+    <li><a href="#sec10">接下来还能往哪学</a></li>
+  </ol>
+</nav>
+
+<!-- 1 -->
+<section id="sec1">
+<h2>1. 这一篇要做出什么</h2>
+<p>做完这一篇，游戏里就有一条完整的“双向战斗”了：</p>
+<ol>
+  <li>走到木桩旁边，按 <strong>T</strong> 挥拳；</li>
+  <li>挥拳命中帧（按下后约 0.5 秒）会在角色前方扫一下；</li>
+  <li>扫到木桩 → 木桩扣 25 血（默认 50 血，两下打碎）；</li>
+  <li>木桩碎了 → GameMode 加 10 分；</li>
+  <li>UI 右上角的分数实时变成 10、20、30。</li>
+</ol>
+<p>这篇新学的东西其实就两块：</p>
+<table>
+  <tr><th>新东西</th><th>大白话</th><th>复用了什么</th></tr>
+  <tr><td><strong>木桩实现 <code>IMyDamageable</code> + 挂 <code>UMyHealthComponent</code></strong></td><td>让木桩也变成“能挨打的东西”，扣血规则一行都不用重写</td><td>01 篇的接口和组件</td></tr>
+  <tr><td><strong>球形扫掠 + 延迟触发</strong></td><td>按 T 后不是立刻扣血，而是等 0.5 秒再在身前“画个球扫过去”，扫到谁算谁</td><td>03 篇的 SetTimer、01 篇的接口调用</td></tr>
+  <tr><td><strong>分数事件</strong></td><td>GameMode 管分数，分数变了拿喇叭喊；PlayerController 听见就推给 UI</td><td>02 篇的事件订阅套路</td></tr>
+</table>
+</section>
+
+<!-- 2 -->
+<section id="sec2">
+<h2>2. 先看全链路</h2>
+<pre><code>玩家按 T
+  ▼
+AMyBaseCharacter::Attack()
+  ├─ bIsAttacking = true（动画蓝图切到 Attack 播 Fight）
+  ├─ 定时器 ①：AttackDuration 秒后 → EndAttack() 复位
+  └─ 定时器 ②：AttackHitDelay（0.5 秒）后 → DoAttackHit()
+        ▼
+  在角色前方做一次球形扫掠 SweepMultiByChannel(ECC_Pawn)
+        ▼
+  命中 Actor 逐个检查：Implements&lt;UMyDamageable&gt;() ?
+        │ 是（木桩）
+        ▼
+  IMyDamageable::Execute_ApplyDamage(木桩, 25, 玩家)
+        ▼
+  AMyDummyTarget::ApplyDamage_Implementation(...)
+  （先检查是不是别的木桩打的 → 友军伤害直接忽略）
+        ▼
+  UMyHealthComponent::ApplyDamage(...)        （01 篇）
+        ├─ OnHealthChanged → 木桩血量变化（目前只打日志）
+        └─ 血量第一次到 0 → OnDeath(玩家)
+              ├─ 木桩自己的 HandleDeath：停火 + Destroy()
+              └─ GameMode 的 HandleDummyDeath：AddScore(10)
+                    ▼
+              OnScoreChanged.Broadcast(新总分)        （动态多播委托）
+                    ▼
+              AMyPlayerController::OnScoreChanged(新总分)
+                    ▼
+              UI-&gt;SetScore(新总分) → bp_ui 上的分数文本更新</code></pre>
+<p>注意这条链上<strong>木桩和 GameMode 之间没有互相写死调用</strong>：木桩只往自己的生命值组件上广播 <code>OnDeath</code>，GameMode 在生成木桩时顺手订阅了它。以后别的什么“计分板”“成就系统”也可以再订阅同一个事件，木桩一行都不用改。</p>
+</section>
+
+<!-- 3 -->
+<section id="sec3">
+<h2>3. 木桩也能挨打：组件 + 接口直接复用</h2>
+<p>01 篇说过：“以后还有敌人、木桶、可砸烂的墙，扣血代码总不能每出一种就重写一遍。”现在就是兑现的时候：木桩要变成可受伤对象，只需要三步，而且<strong>不用写任何新的扣血逻辑</strong>。</p>
+
+<h3>3.1 头文件：继承 <code>IMyDamageable</code>，挂 <code>UMyHealthComponent</code></h3>
+<pre><code>// MyDummyTarget.h
+#include "MyDamageable.h"
+class UMyHealthComponent;
+
+class DEMO_API AMyDummyTarget : public AActor, public IMyDamageable
+{
+	GENERATED_BODY()
+
+public:
+	AMyDummyTarget();
+
+	virtual void ApplyDamage_Implementation(float DamageAmount, AActor* DamageInstigator) override;
+
+	UFUNCTION(BlueprintPure, Category = "Health")
+	UMyHealthComponent* GetHealthComponent() const { return HealthComponent; }
+
+protected:
+	UFUNCTION()
+	void HandleDeath(AActor* Killer);
+
+	/** 木桩的生命值组件：默认 50 血，玩家 AttackDamage = 25 时两下打掉。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dummy")
+	UMyHealthComponent* HealthComponent;
+	// ... RootScene / DummyMesh / Muzzle / 战斗参数保持不变
+};</code></pre>
+<p>和 <code>AMyBaseCharacter</code> 完全一样的写法：<strong>Unreal 的类放第一个，接口放后面</strong>；<code>ApplyDamage_Implementation</code> 是 <code>IMyDamageable</code> 的 C++ 实现入口；<code>HandleDeath</code> 是给 <code>OnDeath</code> 委托用的回调，必须是 <code>UFUNCTION()</code>。</p>
+
+<h3>3.2 构造函数：加第 4 个组件，默认 50 血</h3>
+<pre><code>// MyDummyTarget.cpp 构造函数末尾
+HealthComponent = CreateDefaultSubobject&lt;UMyHealthComponent&gt;(TEXT("HealthComponent"));
+HealthComponent->MaxHealth = 50.0f;</code></pre>
+<p><code>UMyHealthComponent::BeginPlay</code> 会把 <code>CurrentHealth</code> 同步成 <code>MaxHealth</code>（01 篇第 5.2 节），所以这里只改 <code>MaxHealth = 50</code>，开局就是满的 <code>50 / 50</code>，不用再手动设当前血量。</p>
+
+<h3>3.3 实现 <code>ApplyDamage_Implementation</code>：转交 + 友军保护</h3>
+<pre><code>void AMyDummyTarget::ApplyDamage_Implementation(float DamageAmount, AActor* DamageInstigator)
+{
+	// 友军伤害保护：木桩的子弹只打玩家。子弹只认 IMyDamageable 接口，不区分阵营；
+	// 不加这层判断的话，远处木桩的流弹会命中近处木桩，甚至替玩家自动加分。
+	if (Cast&lt;AMyDummyTarget&gt;(DamageInstigator))
+	{
+		return;
+	}
+
+	if (HealthComponent)
+	{
+		HealthComponent->ApplyDamage(DamageAmount, DamageInstigator);
+	}
+}</code></pre>
+<p>中间那个 <code>Cast</code> 是实测时补上的，挺有意思，值得单独讲：</p>
+<ul>
+  <li>子弹的命中代码只问一句“你实现了 <code>IMyDamageable</code> 吗”，不区分敌我；木桩之前没实现接口，所以 <code>_2</code> 号的流弹撞到 <code>_1</code> 号木桩只是“叮”一下就消失。</li>
+  <li>现在木桩也实现了接口，于是 <code>_2</code> 打向玩家的子弹如果路上正好挡着 <code>_1</code>，就会真的把 <code>_1</code> 打掉血——跑一局就发现 <code>_1</code> 自己莫名其妙死了，还白送 10 分。</li>
+  <li>所以木桩在自己这边加一条“木桩不打木桩”的过滤。正式项目一般会做<strong>阵营 / 队伍（TeamId）</strong>，这里用最小改动先堵住。</li>
+</ul>
+<p class="note">这也说明接口的取舍：<strong>攻击方只认接口，不认类型</strong>很灵活，但“谁能打谁”这种阵营规则，得由受伤方或子弹那边另行决定，接口本身不管。</p>
+
+<h3>3.4 <code>BeginPlay</code> 订阅 <code>OnDeath</code>：血空了就停火 + 销毁</h3>
+<pre><code>void AMyDummyTarget::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// 血量第一次归零时收尾（生命值组件保证 OnDeath 只广播一次）
+	if (HealthComponent)
+	{
+		HealthComponent->OnDeath.AddUniqueDynamic(this, &amp;AMyDummyTarget::HandleDeath);
+	}
+
+	// 循环定时器：1 秒后开第一发，之后每 FireInterval 秒一发（03 篇原样）
+	if (FireInterval &gt; 0.0f)
+	{
+		GetWorldTimerManager().SetTimer(FireTimerHandle, this, &amp;AMyDummyTarget::FireAtPlayer, FireInterval, true, 1.0f);
+	}
+}
+
+// 死亡收尾：停止开火并销毁自己（GameMode 也订阅了 OnDeath，会在这之后收到广播并加分）
+void AMyDummyTarget::HandleDeath(AActor* Killer)
+{
+	UE_LOG(LogTemp, Log, TEXT("[Combat] %s destroyed by %s"), *GetNameSafe(this), *GetNameSafe(Killer));
+
+	GetWorldTimerManager().ClearTimer(FireTimerHandle);
+	Destroy();
+}</code></pre>
+<p>几个细节：</p>
+<ul>
+  <li><strong>为什么用 <code>AddUniqueDynamic</code></strong>：和 02 篇一样的理由，重复绑定会自动去重，不会触发断言。</li>
+  <li><strong>为什么 <code>HandleDeath</code> 必须 <code>UFUNCTION()</code></strong>：动态多播委托靠反射按函数名绑定，没有 <code>UFUNCTION()</code> 绑不上。</li>
+  <li><strong>为什么 <code>Destroy()</code> 不会把 GameMode 的加分“掐断”</strong>：GameMode 也绑定了同一个 <code>OnDeath</code>，广播会依次叫到所有监听者；<code>Destroy()</code> 只是把对象标记为待销毁，当前这一轮广播仍会走完。实测日志里木桩销毁后紧接着就是 <code>score +10</code>。</li>
+  <li><strong><code>ClearTimer</code> 是不是必须的</strong>：其实 <code>Destroy()</code> 后定时器因弱引用自动失效（03 篇讲过），但显式清一下更能表达“死了就别开火了”的意图。</li>
+</ul>
+</section>
+
+<!-- 4 -->
+<section id="sec4">
+<h2>4. 玩家攻击：按下 T 之后发生什么</h2>
+<p>在看代码前先记住一个原则：<strong>按下按键 ≠ 立刻造成伤害</strong>。挥拳有动作过程，伤害要在拳头挥到人身上的那一刻才结算，否则会出现“手还没抬起来，木桩已经掉血了”的怪事。</p>
+
+<h3>4.1 两个定时器：一个管动作结束，一个管命中判定</h3>
+<p><code>AMyBaseCharacter</code> 里新增了 4 个可调参数和 1 个定时器句柄：</p>
+<pre><code>/** 一次近战挥击的伤害值。 */
+UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat", meta = (ClampMin = "0.0"))
+float AttackDamage;
+
+/** 攻击判定距离（cm）：从角色中心沿正前方扫掠多远。 */
+UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat", meta = (ClampMin = "1.0"))
+float AttackRange;
+
+/** 攻击判定球体半径（cm）：越大越容易扫到目标。 */
+UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat", meta = (ClampMin = "1.0"))
+float AttackRadius;
+
+/** 按下攻击后到伤害判定生效的延迟（秒）：0.5 秒 ≈ 挥拳命中帧，应小于 AttackDuration。 */
+UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat", meta = (ClampMin = "0.0"))
+float AttackHitDelay;
+
+// private:
+/** 攻击伤害判定定时器句柄（Attack 里启动，DoAttackHit 触发后自动失效）。 */
+FTimerHandle AttackHitTimerHandle;</code></pre>
+<p>构造函数里给默认值：</p>
+<pre><code>AttackDamage = 25.0f;
+AttackRange = 160.0f;
+AttackRadius = 45.0f;
+AttackHitDelay = 0.5f;</code></pre>
+<p>然后 <code>Attack()</code> 从“只管动画状态”变成“动画 + 命中判定”两件事各用一个一次性定时器：</p>
+<pre><code>void AMyBaseCharacter::Attack()
+{
+	if (bIsAttacking)
+	{
+		return;
+	}
+
+	// 已经死了就别再挥拳了（死亡后生命值组件会忽略后续伤害）
+	if (HealthComponent &amp;&amp; HealthComponent-&gt;IsDead())
+	{
+		return;
+	}
+
+	bIsAttacking = true;
+
+	// 一次性定时器：AttackDuration 秒后复位攻击状态（时长来自攻击动画资产的播放长度）
+	const float Duration = (AttackDuration &gt; 0.0f) ? AttackDuration : AttackFallbackDuration;
+	GetWorldTimerManager().SetTimer(AttackTimerHandle, this, &amp;AMyBaseCharacter::EndAttack, Duration, false);
+
+	// 伤害判定不在按下瞬间发生，而是等 AttackHitDelay 秒后（≈ 挥拳命中帧）触发一次。
+	// 简化版用定时器；正式做法可换成 AnimNotify，让判定和动画真正对齐。
+	GetWorldTimerManager().SetTimer(AttackHitTimerHandle, this, &amp;AMyBaseCharacter::DoAttackHit, AttackHitDelay, false);
+}
+
+void AMyBaseCharacter::EndAttack()
+{
+	GetWorldTimerManager().ClearTimer(AttackTimerHandle);
+	GetWorldTimerManager().ClearTimer(AttackHitTimerHandle);
+	bIsAttacking = false;
+}</code></pre>
+<p>几个点：</p>
+<ul>
+  <li><strong>两个句柄不能共用一个</strong>：同一个句柄再调 <code>SetTimer</code> 会把旧的顶掉（03 篇 SetTimer 精读第 4 条），这里要两个定时器同时存在，所以必须开两个 <code>FTimerHandle</code>。</li>
+  <li><strong><code>EndAttack</code> 里把命中定时器也清掉</strong>：万一以后把 <code>AttackAnimation</code> 换成更短的动画，导致 <code>AttackDuration &lt; AttackHitDelay</code>，挥拳结束时还没到命中帧，这次攻击就不该再造成伤害。</li>
+  <li><strong>为什么 <code>AttackHitDelay</code> 默认 0.5 秒</strong>：现在 <code>Fight</code> 动画全长约 4.67 秒，0.5 秒只是先放一个“看起来差不多在挥手”的近似值。真实项目应该看动画里拳头接触目标的那一帧，用<strong>动画通知（AnimNotify）</strong>触发命中，而不是拍脑袋填时间（见小练习 1）。</li>
+</ul>
+
+<h3>4.2 <code>DoAttackHit</code>：在身前画个球扫过去</h3>
+<pre><code>void AMyBaseCharacter::DoAttackHit()
+{
+	UWorld* World = GetWorld();
+	if (!World || (HealthComponent &amp;&amp; HealthComponent-&gt;IsDead()))
+	{
+		return;
+	}
+
+	const FVector Start = GetActorLocation();
+	const FVector End = Start + GetActorForwardVector() * AttackRange;
+	const FCollisionShape SweepShape = FCollisionShape::MakeSphere(AttackRadius);
+
+	// 忽略自己；用默认简单碰撞即可，不需要精确到骨骼
+	FCollisionQueryParams QueryParams(TEXT("PlayerAttack"), false, this);
+	QueryParams.AddIgnoredActor(this);
+
+	TArray&lt;FHitResult&gt; HitResults;
+	World-&gt;SweepMultiByChannel(HitResults, Start, End, FQuat::Identity, ECC_Pawn, SweepShape, QueryParams);
+
+	// 同一个 Actor 可能被多个碰撞体/多次命中：一次挥击对同一目标只结算一次
+	TSet&lt;AActor*&gt; DamagedActors;
+	for (const FHitResult&amp; Hit : HitResults)
+	{
+		AActor* HitActor = Hit.GetActor();
+		if (!HitActor || DamagedActors.Contains(HitActor))
+		{
+			continue;
+		}
+		DamagedActors.Add(HitActor);
+
+		// 只认接口：木桩和玩家都实现了 IMyDamageable；树、墙、地面不实现，跳过
+		if (HitActor-&gt;Implements&lt;UMyDamageable&gt;())
+		{
+			IMyDamageable::Execute_ApplyDamage(HitActor, AttackDamage, this);
+			UE_LOG(LogTemp, Log, TEXT("[Combat] Player hit %s for %.1f"), *GetNameSafe(HitActor), AttackDamage);
+		}
+	}
+}</code></pre>
+<p>逐句拆开看：</p>
+<ol>
+  <li><strong><code>Start</code> / <code>End</code> / <code>SweepShape</code></strong>：从角色中心出发，沿角色正前方 <code>AttackRange</code>（160cm）拉一条线，用半径 <code>AttackRadius</code>（45cm）的球去扫。实际覆盖范围能碰到身前约 205cm 处的目标，身高方向覆盖角色中心上下各 45cm，大约从腰部到大腿，正好能碰到木桩身体。</li>
+  <li><strong><code>SweepMultiByChannel</code></strong>：和 04 篇的 Hitscan 是亲戚，区别是这里用的是“球”而不是“射线”，而且返回<strong>沿途所有命中</strong>（<code>TArray&lt;FHitResult&gt;</code>），一次挥拳可以打到多个目标。</li>
+  <li><strong><code>QueryParams.AddIgnoredActor(this)</code></strong>：不忽略自己的话，角色自己的胶囊体就在起点上，扫到的第一个“可受伤对象”可能就是自己（玩家也实现了 <code>IMyDamageable</code>）。</li>
+  <li><strong><code>TSet&lt;AActor*&gt; DamagedActors</code></strong>：去重。木桩身上可能有多个简单碰撞体，或者扫掠过程中同一 Actor 被记录多次，不加集合就会一拳扣两次血；以后打 Boss 这种多部件目标更需要它。</li>
+  <li><strong><code>Implements&lt;UMyDamageable&gt;()</code> + <code>Execute_ApplyDamage</code></strong>：和 01、03 篇完全一样的套路，攻击方不关心对面是木桩还是人，也不关心伤害接口是 C++ 还是蓝图实现的。</li>
+  <li><strong>伤害发起者传 <code>this</code></strong>：这样木桩的 <code>OnDeath</code> 收到的 <code>Killer</code> 是玩家，GameMode 的日志里显示“被玩家打死”，以后接入击杀统计、成就也认得出是谁打的。</li>
+</ol>
+
+<h3>4.3 为什么用 <code>ECC_Pawn</code> 通道</h3>
+<p>常见误区是随手写 <code>ECC_Visibility</code>。我们的木桩是 <code>BlockAll</code>，确实能被 <code>Visibility</code> 扫到，所以测试时看起来没问题；但以后加人形敌人，敌人胶囊体一般是默认的 <code>Pawn</code> 碰撞配置，它对 <code>Visibility</code> 是 <strong>Ignore</strong> 的，用 Visibility 扫就会“拳头穿过敌人”。</p>
+<ul>
+  <li><code>ECC_Pawn</code>：木桩（<code>BlockAll</code>）挡、人形角色（<code>Pawn</code> 配置）也挡，是近战判定比较省心的选择。</li>
+  <li>树、墙、地面也会被扫到，但它们没实现 <code>IMyDamageable</code>，在 <code>if</code> 那一步自然被跳过。</li>
+  <li>更正式的项目会新建自定义的 <strong>Attack</strong> 碰撞通道，只让“可被近战命中”的物体挡它，避免误伤/误判。</li>
+</ul>
+
+<h3>4.4 可调参数一览</h3>
+<table>
+  <tr><th>参数</th><th>默认值</th><th>作用</th></tr>
+  <tr><td><code>AttackDamage</code></td><td>25.0</td><td>每拳伤害；木桩 50 血 → 两拳</td></tr>
+  <tr><td><code>AttackRange</code></td><td>160 cm</td><td>从角色中心向前扫多远；木桩在 700cm 外，得走近了才打得到</td></tr>
+  <tr><td><code>AttackRadius</code></td><td>45 cm</td><td>扫掠球半径；调大更好打中，调小更考验站位</td></tr>
+  <tr><td><code>AttackHitDelay</code></td><td>0.5 秒</td><td>按下到伤害结算的延迟；应小于 <code>AttackDuration</code></td></tr>
+</table>
+<p>这些属性都是 <code>EditAnywhere, BlueprintReadWrite</code>，在 <code>BP_MyBaseCharacter</code> 的 Class Defaults → Combat 里能直接调，不需要改蓝图节点。</p>
+</section>
+
+<!-- 5 -->
+<section id="sec5">
+<h2>5. 击杀加分：GameMode → 控制器 → UI</h2>
+<p>02 篇里 <code>UI-&gt;SetScore(0)</code> 只是一个占位。现在有真正的“击杀”事件了，顺手把分数接上。分工和血量那一套一模一样：</p>
+<table>
+  <tr><th>角色</th><th>管什么</th></tr>
+  <tr><td><code>AdemoGameModeBase</code></td><td>持有总分 <code>Score</code>；加分只走 <code>AddScore()</code>；分数变了广播 <code>OnScoreChanged</code></td></tr>
+  <tr><td><code>AMyPlayerController</code></td><td>订阅 <code>OnScoreChanged</code>，把新分数推给 <code>UI-&gt;SetScore()</code>；绑完后主动读一次 <code>GetScore()</code> 补初始值</td></tr>
+  <tr><td><code>UMyUIBase</code>（<code>bp_ui</code>）</td><td>只负责显示：<code>SetScore()</code> 把数字写进 <code>m_score</code> 文本控件</td></tr>
+  <tr><td><code>AMyDummyTarget</code></td><td>被打死时通过 <code>HealthComponent-&gt;OnDeath</code> 通知外面，自己不知道“分数”这回事</td></tr>
+</table>
+
+<h3>5.1 GameMode：分数账本 + 分数变化事件</h3>
+<pre><code>// demoGameModeBase.h
+/** 分数变化广播：参数是变化后的新总分（和 01 篇的 FMyHealthChangedEvent 一个套路）。 */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FMyScoreChangedEvent, int32, NewScore);
+
+public:
+	/** 当前总分（只读）；要改分数一律走 AddScore。 */
+	UFUNCTION(BlueprintPure, Category = "Score")
+	int32 GetScore() const { return Score; }
+
+	/** 加分并广播 OnScoreChanged。订阅方绑完后要自己读一次 GetScore() 同步初始值。 */
+	UFUNCTION(BlueprintCallable, Category = "Score")
+	void AddScore(int32 Delta);
+
+	/** 分数变化事件：只在 AddScore 真正改动了分数时广播新总分。 */
+	UPROPERTY(BlueprintAssignable, Category = "Score")
+	FMyScoreChangedEvent OnScoreChanged;
+
+protected:
+	/** 木桩死亡回调：在 SpawnDummyTargets 里绑定到每个木桩的 HealthComponent-&gt;OnDeath。 */
+	UFUNCTION()
+	void HandleDummyDeath(AActor* Killer);
+
+private:
+	/** 每击杀一个木桩加多少分。 */
+	UPROPERTY(EditAnywhere, Category = "Score", meta = (ClampMin = "0"))
+	int32 ScorePerKill;
+
+	/** 当前总分，只能通过 AddScore 修改。 */
+	int32 Score;</code></pre>
+<pre><code>// demoGameModeBase.cpp 构造函数
+ScorePerKill = 10;
+Score = 0;
+
+// 加分并广播新总分；Delta 为 0 时不广播，避免无意义的 UI 刷新
+void AdemoGameModeBase::AddScore(int32 Delta)
+{
+	if (Delta == 0)
+	{
+		return;
+	}
+
+	Score += Delta;
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Score = %d"), Score);
+	OnScoreChanged.Broadcast(Score);
+}
+
+// 任意一个木桩血量归零时都会走到这里（OnDeath 只广播一次，所以不会重复加分）
+void AdemoGameModeBase::HandleDummyDeath(AActor* Killer)
+{
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Dummy killed by %s, score +%d"), *GetNameSafe(Killer), ScorePerKill);
+	AddScore(ScorePerKill);
+}</code></pre>
+<p>为什么分数放 GameMode、不放 PlayerController 或木桩里？</p>
+<ul>
+  <li><strong>分数是整局规则</strong>：谁加分、加多少由游戏规则决定，放 GameMode 最自然；UI 和木桩都不该持有它。</li>
+  <li><strong>同一套事件模式好记</strong>：和 01 篇 <code>OnHealthChanged</code>、02 篇订阅血量是同一个“数据持有者广播，展示者订阅”的套路，只是这次数据在 GameMode 身上。</li>
+  <li><strong>以后多人 / 跨关卡再升级</strong>：单机 demo 放 GameMode 够了；要联机或跨关卡保留分数时，再迁到 <code>PlayerState</code>（按玩家）或 <code>GameState</code>（整局共享）。</li>
+</ul>
+<p class="note">编译时这里真实踩过一个坑：<code>ScorePerKill</code> 一开始写成 private + <code>UPROPERTY(EditAnywhere, BlueprintReadOnly, ...)</code>，UHT 报 <code>BlueprintReadOnly should not be used on private members</code>。要么去掉 <code>BlueprintReadOnly</code> 只留 <code>EditAnywhere</code>（当前做法，Details 面板仍可改），要么把成员挪到 <code>protected</code> / <code>public</code>。</p>
+
+<h3>5.2 生成木桩时顺手订阅 <code>OnDeath</code></h3>
+<pre><code>// SpawnDummyTargets 循环体里，SpawnActor 之后
+AMyDummyTarget* Dummy = GetWorld()-&gt;SpawnActor&lt;AMyDummyTarget&gt;(
+	AMyDummyTarget::StaticClass(), SpawnLocation, FRotator::ZeroRotator, SpawnParams);
+if (Dummy)
+{
+	// 订阅木桩的死亡事件：谁打死的（Killer）由生命值组件原样传过来，这里只负责加分
+	if (UMyHealthComponent* DummyHealth = Dummy-&gt;GetHealthComponent())
+	{
+		DummyHealth-&gt;OnDeath.AddUniqueDynamic(this, &amp;AdemoGameModeBase::HandleDummyDeath);
+	}
+}</code></pre>
+<p>这样 GameMode 不需要知道“木桩什么时候死”，木桩也不需要知道“打死能加分”，两边只通过 <code>OnDeath</code> 这个事件耦合。注意木桩自己的 <code>HandleDeath</code> 是在 <code>BeginPlay</code> 里绑定的（<code>SpawnActor</code> 期间就会执行），GameMode 的绑定发生在 <code>SpawnActor</code> 返回之后，两者都会收到广播。</p>
+
+<h3>5.3 PlayerController：先绑事件，再补初始值</h3>
+<pre><code>// MyPlayerController.h
+UFUNCTION()
+void OnScoreChanged(int32 NewScore);
+
+// MyPlayerController.cpp
+void AMyPlayerController::OnScoreChanged(int32 NewScore)
+{
+	if (UI)
+	{
+		UI-&gt;SetScore(NewScore);
+	}
+}</code></pre>
+<pre><code>// MyPlayerController.cpp::BeginPlay 里，创建 UI 并 AddToViewport 之后
+if (AdemoGameModeBase* GameMode = GetWorld()-&gt;GetAuthGameMode&lt;AdemoGameModeBase&gt;())
+{
+	GameMode-&gt;OnScoreChanged.AddUniqueDynamic(this, &amp;AMyPlayerController::OnScoreChanged);
+	UI-&gt;SetScore(GameMode-&gt;GetScore());
+}
+else
+{
+	UI-&gt;SetScore(0);
+}</code></pre>
+<ul>
+  <li><strong>照旧的两条铁律</strong>：回调必须是 <code>UFUNCTION()</code> 且参数和委托一致（<code>int32 NewScore</code>）；订阅完必须主动读一次当前值补初始显示。</li>
+  <li><strong>初始就是 0，为什么还要读</strong>：现在默认 0，但如果以后改成“开局自带 100 分”“重进关卡继承分数”，读一次 <code>GetScore()</code> 才能保证 UI 不会显示错的初始值。这是习惯，不是多余。</li>
+  <li><strong>不用在 <code>OnPossess</code> 反复绑</strong>：分数属于 GameMode，不随角色切换变化；<code>BeginPlay</code> 绑一次就行。GameMode 和 PlayerController 同生共死，也不需要写解绑。</li>
+  <li><strong><code>UI</code> 判空</strong>：和血量回调一样，<code>OnScoreChanged</code> 里先判空；虽然现在绑定时 UI 一定已经创建，但保留判空不亏。</li>
+</ul>
+</section>
+
+<!-- 6 -->
+<section id="sec6">
+<h2>6. 完整流程串一遍</h2>
+<p>假设你走到 <code>MyDummyTarget_0</code> 面前，按了两次 T：</p>
+<ol>
+  <li><strong>开局</strong>：
+    <ul>
+      <li>GameMode <code>BeginPlay</code> 生成 3 个木桩并订阅每个木桩的 <code>OnDeath</code>；此时 <code>Score = 0</code>。</li>
+      <li>PlayerController <code>BeginPlay</code> 创建 UI，订阅 GameMode 的 <code>OnScoreChanged</code>，读 <code>GetScore()</code>（0）推给 UI。</li>
+      <li>每个木桩 <code>BeginPlay</code> 订阅自己的 <code>OnDeath → HandleDeath</code>，并启动 3 秒循环开火定时器（1 秒后第一发）。</li>
+    </ul>
+  </li>
+  <li><strong>第一次按 T</strong>：
+    <ul>
+      <li><code>Attack()</code>：<code>bIsAttacking = true</code>，启动 <code>EndAttack</code> 定时器（约 4.67 秒）和 <code>DoAttackHit</code> 定时器（0.5 秒）。</li>
+      <li>0.5 秒后 <code>DoAttackHit()</code> 球形扫掠命中 <code>MyDummyTarget_0</code> → <code>Execute_ApplyDamage(木桩, 25, 玩家)</code>。</li>
+      <li>木桩的 <code>ApplyDamage_Implementation</code>：发起者是玩家不是别的木桩 → 转交 <code>HealthComponent-&gt;ApplyDamage(25, 玩家)</code>。</li>
+      <li>日志：<code>[Health] MyDummyTarget_0 took 25.0 damage from ... -&gt; 25.0/50.0</code>，随后 <code>[Combat] Player hit MyDummyTarget_0 for 25.0</code>。没死，所以没有加分。</li>
+    </ul>
+  </li>
+  <li><strong>约 5 秒后再按 T</strong>（必须等上一次攻击结束，<code>bIsAttacking</code> 变回 false 才按得动）：
+    <ul>
+      <li>0.5 秒后再次命中 → <code>HealthComponent-&gt;ApplyDamage(25, 玩家)</code>，血量 25 → 0。</li>
+      <li>组件先广播 <code>OnHealthChanged(0, 50)</code>，再广播 <code>OnDeath(玩家)</code>。</li>
+      <li>木桩的 <code>HandleDeath</code>：清开火定时器、<code>Destroy()</code> 自己。</li>
+      <li>GameMode 的 <code>HandleDummyDeath</code>：<code>AddScore(10)</code> → <code>Score = 10</code> → <code>OnScoreChanged.Broadcast(10)</code>。</li>
+      <li>PlayerController 的 <code>OnScoreChanged(10)</code> → <code>UI-&gt;SetScore(10)</code>，屏幕上分数变成 10。</li>
+    </ul>
+  </li>
+  <li><strong>把三个木桩都打掉</strong>：分数 30；另外两个木桩在被打掉前仍然会每 3 秒朝你开枪，注意别只顾着打桩被射死。</li>
+</ol>
+<p>另一个实测细节：如果你站在原地不动，远处 <code>_2</code> 的子弹会打在近处 <code>_1</code> 身上；有了 3.3 的友军保护后，这些子弹只是消失，<code>_1</code> 不会掉血也不会加分，和 03 篇的行为一致。</p>
+</section>
+
+<!-- 7 -->
+<section id="sec7">
+<h2>7. 编译与验证</h2>
+
+<h3>7.1 编译</h3>
+<pre><code>&amp; "D:\Program Files\UE_4.27\Engine\Build\BatchFiles\Build.bat" demoEditor Win64 Development "E:\UE_PROJECTS\UE_Demo\demo.uproject" -waitmutex -NoHotReload</code></pre>
+<ul>
+  <li>增改了 <code>UPROPERTY</code> / 接口继承，属于反射相关改动，<strong>必须关掉编辑器再编译，编译完重新打开编辑器</strong>（热重载靠不住）。</li>
+  <li>编辑器开着时会报 <code>LNK1104: 无法打开文件 UE4Editor-demo.dll</code>，这不是代码错，先关编辑器。</li>
+</ul>
+
+<h3>7.2 编辑器里验证</h3>
+<ol>
+  <li>打开 <code>demo.uproject</code>，进 <code>NewMap</code>，点 Play。</li>
+  <li>确认右上角分数是 0，血条满格。</li>
+  <li>按 W/A/S/D 走到近处的木桩旁边（木桩在出生点前方约 700cm，正前方偏左右各 450cm），面朝它，按 <strong>T</strong>。</li>
+  <li>对照下表：</li>
+</ol>
+<table>
+  <tr><th>操作</th><th>画面 / UI 应该看到</th><th>日志（Output Log）</th></tr>
+  <tr><td>进入游戏</td><td>血条 100%，分数 0</td><td><code>[Combat] Spawned 3 dummy targets around player</code></td></tr>
+  <tr><td>走近木桩按一次 T，等 0.5 秒</td><td>木桩掉 25 血（木桩暂时没有血条，靠日志看）</td><td><code>[Health] MyDummyTarget_0 took 25.0 damage from ... -&gt; 25.0/50.0</code> 和 <code>[Combat] Player hit MyDummyTarget_0 for 25.0</code></td></tr>
+  <tr><td>等挥拳结束（约 5 秒）再按一次 T</td><td>木桩消失，分数变成 10</td><td><code>... -&gt; 0.0/50.0</code> → <code>[Combat] MyDummyTarget_0 destroyed by ...</code> → <code>Dummy killed by ..., score +10</code> → <code>Score = 10</code></td></tr>
+  <tr><td>立刻再按 T（前一次还没结束）</td><td>没有新攻击，木桩不掉血</td><td>无新日志（<code>bIsAttacking</code> 挡住了）</td></tr>
+  <tr><td>站着不动被木桩打</td><td>血条每发 -10%，约 12 秒死亡退出</td><td><code>[Combat] Player killed by MyDummyTarget_...</code></td></tr>
+</table>
+<p>如果挥拳总是打不到木桩，先看距离：<code>AttackRange = 160</code> + 半径 45，大约要走到角色中心离木桩中心 2 米以内；还不够就把 <code>AttackRadius</code> 调大试试。</p>
+
+<h3>7.3 无头冒烟测试（不打开编辑器窗口）</h3>
+<p>正常冒烟测试只验证“木桩还会开枪、玩家还会掉血死亡”（玩家不主动攻击，所以分数应保持 0）：</p>
+<pre><code>$log = "$env:TEMP\demo_attack_smoke.log"
+$p = Start-Process -FilePath "D:\Program Files\UE_4.27\Engine\Binaries\Win64\UE4Editor.exe" -ArgumentList @(
+    "E:\UE_PROJECTS\UE_Demo\demo.uproject", "/Game/NewMap",
+    "-game", "-nullrhi", "-nosound", "-unattended", "-nopause", "-log", "-abslog=$log"
+) -PassThru
+$p.WaitForExit(90000) | Out-Null
+Select-String -Path $log -Pattern '\[Combat\]|\[Health\]' -Encoding UTF8 | ForEach-Object { $_.Line }</code></pre>
+<p>开发时还临时加过一个“自动把玩家传到木桩旁并按两次 T”的测试钩子（测完已删除），当时日志的关键几行：</p>
+<pre><code>[Combat] Spawned 3 dummy targets around player
+[Health] MyDummyTarget_0 took 25.0 damage from MyMyBaseCharacter_2 -&gt; 25.0/50.0
+[Combat] Player hit MyDummyTarget_0 for 25.0
+[Health] MyDummyTarget_0 took 25.0 damage from MyMyBaseCharacter_2 -&gt; 0.0/50.0
+[Combat] MyDummyTarget_0 destroyed by MyMyBaseCharacter_2
+[Combat] Dummy killed by MyMyBaseCharacter_2, score +10
+[Combat] Score = 10
+[Combat] Player hit MyDummyTarget_0 for 25.0</code></pre>
+<p>（最后一行日志在 <code>Execute_ApplyDamage</code> 之后才打，所以排在“销毁/加分”日志后面，不影响逻辑。）</p>
+</section>
+
+<!-- 8 -->
+<section id="sec8">
+<h2>8. 常见坑</h2>
+<ol>
+  <li><strong>木桩没继承 <code>IMyDamageable</code> 或头文件没 include</strong>：扫掠扫到了，但 <code>Implements&lt;UMyDamageable&gt;()</code> 返回 false，看起来就像“拳头穿过去了”。</li>
+  <li><strong><code>ApplyDamage_Implementation</code> 忘了实现 / 拼错</strong>：UHT 会报错或链接失败；核对函数名和参数 <code>(float DamageAmount, AActor* DamageInstigator)</code>。</li>
+  <li><strong>忘了在木桩 <code>BeginPlay</code> 里绑定 <code>OnDeath</code></strong>：木桩血量照样能扣到 0，但它不会消失、开火定时器还在继续，变成“零血木桩还在开枪”。</li>
+  <li><strong>友军伤害</strong>：子弹只认接口，木桩会打木桩，甚至自动加分；要么在木桩 <code>ApplyDamage</code> 里像本篇这样过滤发起者，要么做真正的阵营（TeamId）。</li>
+  <li><strong>打了半天木桩不掉血？先看距离</strong>：木桩出生在 700cm 外，近战距离默认约 2 米；不走近是打不到的。</li>
+  <li><strong>扫掠通道用了 <code>ECC_Visibility</code></strong>：木桩 BlockAll 能扫到，但以后用 Pawn 配置的人形敌人会扫不到；用 <code>ECC_Pawn</code> 或自定义攻击通道。</li>
+  <li><strong>没忽略自己</strong>：玩家也实现了 <code>IMyDamageable</code>，不写 <code>AddIgnoredActor(this)</code> 可能一拳把自己打掉血。</li>
+  <li><strong>没去重</strong>：同一 Actor 多个碰撞体被重复结算；用 <code>TSet</code> 按 Actor 去重。</li>
+  <li><strong>按下 T 立刻扣血 / 动画还没到就结算</strong>：伤害判定应该放在命中帧；本篇用 <code>AttackHitDelay</code> 定时器近似，正式做法用 AnimNotify。</li>
+  <li><strong>用了同一个 <code>FTimerHandle</code> 同时跑复位和命中两个定时器</strong>：后一次 <code>SetTimer</code> 会把前一个顶掉，结果要么动画不结束、要么伤害不结算。两个句柄各管各的。</li>
+  <li><strong>玩家死了还在挥拳 / 命中</strong>：在 <code>Attack</code> 和 <code>DoAttackHit</code> 里都判一下 <code>HealthComponent-&gt;IsDead()</code>，干净省事。</li>
+  <li><strong>分数 UI 不更新</strong>：检查三处——GameMode 的 <code>AddScore</code> 有没有 <code>Broadcast</code>、PlayerController 有没有 <code>AddUniqueDynamic</code>、回调有没有 <code>UFUNCTION()</code> 且参数是 <code>int32</code>。</li>
+  <li><strong>private 成员上写 <code>BlueprintReadOnly</code></strong>：UHT 报 <code>BlueprintReadOnly should not be used on private members</code>；去掉它或把成员挪到 <code>protected</code>。</li>
+  <li><strong>GameMode 一次加完分后木桩已经 <code>Destroy()</code></strong>：<code>OnDeath</code> 广播里多个监听者仍会依次执行，不要因为担心“被 Destroy 打断”就改成在木桩里直接调 GameMode——事件解耦更好扩展。</li>
+</ol>
+</section>
+
+<!-- 9 -->
+<section id="sec9">
+<h2>9. 小练习</h2>
+<ol>
+  <li><strong>换成 AnimNotify（最推荐）</strong>：新建一个 <code>UAnimNotify</code> 子类，在 <code>Notify()</code> 里拿到角色（例如 <code>Cast&lt;AMyBaseCharacter&gt;(MeshComp-&gt;GetOwner())</code>）并调用 <code>DoAttackHit()</code>；在 <code>Fight</code> 动画里挑挥拳接触的那一帧加通知，然后删掉 <code>AttackHitDelay</code> 和 <code>AttackHitTimerHandle</code>。体会“表现和判定对齐”是什么意思。</li>
+  <li><strong>木桩重生</strong>：让 GameMode 在 <code>HandleDummyDeath</code> 里延迟 5 秒，在那个木桩原来的位置再生成一个新的（用 <code>SetTimer</code> + lambda 或保存出生点数组）；注意新木桩也要订阅 <code>OnDeath</code>，否则打死了不加分。想一想：重生后分数是继续累加，还是清空重来？</li>
+  <li><strong>给木桩加血条</strong>：借鉴 02 篇，在木桩的 <code>OnHealthChanged</code> 里更新一个世界空间 Widget（或者先用 <code>UE_LOG</code> 打出血量变化）。思考：木桩血条该由谁持有、谁负责创建？</li>
+  <li><strong>做真正的阵营</strong>：把“木桩不打木桩”的 <code>Cast&lt;AMyDummyTarget&gt;</code> 换成 <code>TeamId</code> 或 <code>FGenericTeamId</code>（玩家 1 队、木桩 2 队），在伤害入口比较双方队伍。这样以后加“友方 NPC”也不用改代码。</li>
+  <li><strong>玩家发射子弹</strong>（结合 04 篇）：新建 <code>AMyPlayerProjectile</code>，复用 <code>UProjectileMovementComponent</code> 那套；给子弹或目标加阵营判断，让玩家子弹能打木桩、木桩子弹只打玩家。或者干脆用 Hitscan 射线做一把远程武器。</li>
+  <li><strong>调参感受手感</strong>：把 <code>AttackRadius</code> 改成 10 看看多难打中；把 <code>AttackRange</code> 改成 300 试试隔空打桩；把 <code>AttackHitDelay</code> 改成 4.0（接近动画结尾）再按 T，体会“延迟必须小于动画时长”这条规则。</li>
+</ol>
+</section>
+
+<!-- 10 -->
+<section id="sec10">
+<h2>10. 接下来还能往哪学</h2>
+<p>到这里，战斗循环形成了完整闭环：</p>
+<pre><code>玩家按 T → 扫掠命中 → 木桩挨打掉血 → 死亡 → GameMode 加分 → UI 更新分数
+木桩定时开火 → 子弹扫掠命中 → 玩家掉血 → 死亡 → 退出游戏</code></pre>
+<ul>
+  <li><strong>动画通知（AnimNotify）</strong>：把命中判定从“定时器近似”升级成“动画帧精确触发”，是下一步最值得学的点。</li>
+  <li><strong>木桩重生 / 刷怪节奏</strong>：把 <code>SetTimer</code> 的“延迟一次性调用”用到 GameMode 里，配合数组管理出生点。</li>
+  <li><strong>PlayerState / GameState</strong>：当分数需要跨关卡保留、按玩家分别统计或联机同步时，把它从 GameMode 迁到 PlayerState / GameState。</li>
+  <li><strong>玩家子弹 / 武器系统</strong>：结合 04 篇的六种发射方式，做一把远程武器，并加入阵营、弹药、射速等。</li>
+  <li><strong>表现层</strong>：挥拳/命中音效、受击特效、木桩破碎粒子、屏幕飘字伤害——都挂在现成的事件（<code>OnHealthChanged</code> / <code>OnDeath</code>）上，不需要改核心逻辑。</li>
+</ul>
+<p>回头看 <a href="01_HealthComponent.html">01 伤害接口与生命值组件</a>、<a href="02_PlayerControllerHealthUI.html">02 控制器与血条</a>、<a href="03_DummyTargetsAndProjectiles.html">03 木桩与飞弹</a>、<a href="04_ProjectileLaunchMethods.html">04 子弹发射方式</a>，会发现整套东西能拼起来，靠的就是两条老规矩：<strong>攻击方只认接口</strong>、<strong>数据持有者用委托广播事件</strong>。</p>
+</section>
+
+</main>
+
+<footer>
+  战斗循环教程 05 · 完 ｜ 上一篇：<a href="04_ProjectileLaunchMethods.html">04 子弹发射的其它方式</a> ｜ 回到开头：<a href="01_HealthComponent.html">01 伤害接口与生命值组件</a>
+</footer>
+
+</div>
+</body>
+</html>

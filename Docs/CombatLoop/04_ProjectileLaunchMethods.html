@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>战斗循环 04 · 子弹发射的其它方式（扩展学习）</title>
+<style>
+/* 战斗循环教程（CombatLoop）样式 —— 已内嵌进每个 HTML，单篇拷走也能直接打开 */
+:root {
+  --bg: #f5f6f8;
+  --card: #ffffff;
+  --text: #1f2328;
+  --muted: #5b6470;
+  --border: #e3e6ea;
+  --accent: #b45309;
+  --code-bg: #1e222a;
+  --code-text: #e6e9ef;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  line-height: 1.8;
+  font-size: 16px;
+}
+.page { max-width: 940px; margin: 0 auto; padding: 28px 20px 80px; }
+
+/* 页头 */
+header.hero {
+  background: linear-gradient(135deg, #1f2937, #374151);
+  color: #fff;
+  border-radius: 14px;
+  padding: 26px 30px 22px;
+  margin-bottom: 22px;
+}
+header.hero .series {
+  font-size: 13px;
+  letter-spacing: .08em;
+  color: #fbbf24;
+  margin-bottom: 6px;
+}
+header.hero h1 { margin: 0 0 8px; font-size: 27px; line-height: 1.4; }
+header.hero p { margin: 6px 0; color: #d1d5db; font-size: 15px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.chips a {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  text-decoration: none;
+  font-size: 13px;
+  border: 1px solid rgba(255, 255, 255, .18);
+}
+.chips a:hover { background: rgba(255, 255, 255, .25); }
+.chips a.cur { background: #f59e0b; color: #111827; border-color: #f59e0b; font-weight: 600; }
+
+/* 正文卡片 */
+main.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 6px 30px 24px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .03);
+}
+h2 {
+  margin: 34px 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--border);
+  font-size: 22px;
+  line-height: 1.4;
+}
+h3 { margin: 24px 0 8px; font-size: 18px; line-height: 1.45; }
+h4 { margin: 18px 0 6px; font-size: 16px; }
+p { margin: 10px 0; }
+ul, ol { padding-left: 24px; }
+li { margin: 5px 0; }
+a { color: var(--accent); }
+
+/* 行内代码与代码块 */
+code {
+  font-family: "Cascadia Code", Consolas, "SFMono-Regular", Menlo, monospace;
+  font-size: .92em;
+  background: #eef0f3;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+pre {
+  background: var(--code-bg);
+  color: var(--code-text);
+  padding: 14px 16px;
+  border-radius: 10px;
+  overflow-x: auto;
+  line-height: 1.6;
+  font-size: 13.5px;
+  margin: 12px 0;
+}
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+
+/* 表格 */
+table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14.5px; }
+th, td { border: 1px solid var(--border); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: #f3f4f6; font-weight: 600; }
+tr:nth-child(even) td { background: #fafbfc; }
+
+/* 提示框 */
+blockquote {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-left: 4px solid #f59e0b;
+  background: #fffbeb;
+  border-radius: 0 8px 8px 0;
+  color: #4b5563;
+}
+blockquote p { margin: 4px 0; }
+.note, .warn, .tip {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border-left: 4px solid;
+  font-size: 15px;
+}
+.note { background: #eff6ff; border-color: #3b82f6; }
+.warn { background: #fef2f2; border-color: #ef4444; }
+.tip { background: #ecfdf5; border-color: #10b981; }
+.note p, .warn p, .tip p { margin: 4px 0; }
+
+/* 目录 */
+nav.toc {
+  background: #f9fafb;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  padding: 10px 22px 12px;
+  margin: 14px 0 4px;
+  font-size: 14.5px;
+}
+nav.toc .toc-title { font-weight: 600; margin: 2px 0 4px; }
+nav.toc ol { margin: 4px 0; padding-left: 22px; }
+nav.toc a { text-decoration: none; }
+nav.toc a:hover { text-decoration: underline; }
+
+footer {
+  margin-top: 26px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+footer a { color: var(--muted); }
+
+@media (max-width: 640px) {
+  main.card { padding: 4px 16px 18px; }
+  header.hero { padding: 20px 18px 16px; }
+  header.hero h1 { font-size: 22px; }
+}
+@media print {
+  body { background: #fff; }
+  main.card { border: none; box-shadow: none; }
+  header.hero { background: #1f2937 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="hero">
+  <div class="series">UE 4.27 · 战斗循环教程 · 04 / 05</div>
+  <h1>子弹发射的其它方式（扩展学习）</h1>
+  <p>一句话：03 篇选了“引擎组件帮忙飞”这条路；这一篇把常见的几种“子弹怎么飞、怎么打中人”摆在一起对比，以后按武器 / 玩法挑就行。</p>
+  <p>不管选哪种，最后都守同一条规矩：目标实现 <code>IMyDamageable</code>，用 <code>IMyDamageable::Execute_ApplyDamage(目标, 伤害, 发起者)</code> 扣血。</p>
+  <nav class="chips">
+    <a href="01_HealthComponent.html">01 生命值</a>
+    <a href="02_PlayerControllerHealthUI.html">02 控制器与血条</a>
+    <a href="03_DummyTargetsAndProjectiles.html">03 木桩与飞弹</a>
+    <a class="cur" href="04_ProjectileLaunchMethods.html">04 子弹发射方式</a>
+    <a href="05_PlayerAttackAndHitDetection.html">05 玩家攻击与命中</a>
+  </nav>
+</header>
+
+<main class="card">
+
+<nav class="toc">
+  <div class="toc-title">目录</div>
+  <ol>
+    <li><a href="#sec1">先看全貌</a></li>
+    <li><a href="#sec2">方式一：UProjectileMovementComponent（当前项目）</a></li>
+    <li><a href="#sec3">方式二：手写 Tick + 扫掠（旧版实现）</a></li>
+    <li><a href="#sec4">方式三：物理模拟 + 冲量 / 速度</a></li>
+    <li><a href="#sec5">方式四：Hitscan 即时命中（射线 / 扫掠）</a></li>
+    <li><a href="#sec6">方式五：对象池 / 统一管理器（大量子弹）</a></li>
+    <li><a href="#sec7">方式六：追踪弹 / 曲线弹</a></li>
+    <li><a href="#sec8">怎么选：对比表</a></li>
+    <li><a href="#sec9">常见坑</a></li>
+    <li><a href="#sec10">小练习</a></li>
+  </ol>
+</nav>
+
+<!-- 1 -->
+<section id="sec1">
+<h2>1. 先看全貌</h2>
+<p>“开一枪”的实现，大体分两条路：</p>
+<pre><code>有真实飞行过程（实体子弹）
+  ├─ UProjectileMovementComponent  引擎帮你扫掠位移和碰撞（当前项目）
+  ├─ 手动 Tick + Sweep            自己算每帧位移（适合学习 / 高度自定义）
+  ├─ 物理模拟 + 冲量 / 速度       交给 Chaos / PhysX，能翻滚、能被爆炸推飞
+  └─ 追踪 / 曲线弹                不停改速度方向，或者按曲线挪
+
+没有飞行过程（即时命中）
+  └─ Hitscan：LineTrace / Sweep，开火那一瞬间就知道打中了谁</code></pre>
+<p>另外，不管走哪条路，子弹一多就得考虑<strong>对象池</strong>或<strong>统一管理器</strong>，别每发都 <code>SpawnActor</code> + <code>Destroy</code> 折腾一遍。</p>
+</section>
+
+<!-- 2 -->
+<section id="sec2">
+<h2>2. 方式一：UProjectileMovementComponent（当前项目）</h2>
+<p>特点：<strong>组件自己会 Tick</strong>。你只要把碰撞体设成 <code>UpdatedComponent</code>，在 <code>Launch</code> 里写 <code>Velocity</code>，再处理一下“停下来了”的回调就行。</p>
+<p>项目里的关键配置（完整代码见 <a href="03_DummyTargetsAndProjectiles.html#sec2">03 篇第 2 节</a>）：</p>
+<pre><code>ProjectileMovement = CreateDefaultSubobject&lt;UProjectileMovementComponent&gt;(TEXT("ProjectileMovement"));
+ProjectileMovement-&gt;UpdatedComponent = CollisionSphere;
+ProjectileMovement-&gt;Velocity = FVector::ZeroVector;
+ProjectileMovement-&gt;InitialSpeed = 0.0f;
+ProjectileMovement-&gt;MaxSpeed = 0.0f;
+ProjectileMovement-&gt;bInitialVelocityInLocalSpace = false;
+ProjectileMovement-&gt;ProjectileGravityScale = 0.0f;
+ProjectileMovement-&gt;bRotationFollowsVelocity = true;
+ProjectileMovement-&gt;bShouldBounce = false;
+ProjectileMovement-&gt;bSweepCollision = true;</code></pre>
+<pre><code>// BeginPlay 里绑停止事件
+ProjectileMovement-&gt;OnProjectileStop.AddDynamic(this, &amp;AMyEnemyProjectile::OnProjectileStop);
+
+// Launch：只写速度
+ProjectileMovement-&gt;Velocity = Direction.GetSafeNormal() * InSpeed;</code></pre>
+<pre><code>UFUNCTION()
+void AMyEnemyProjectile::OnProjectileStop(const FHitResult&amp; ImpactResult)
+{
+    AActor* HitActor = ImpactResult.GetActor();
+    if (HitActor &amp;&amp; HitActor-&gt;Implements&lt;UMyDamageable&gt;())
+    {
+        IMyDamageable::Execute_ApplyDamage(HitActor, Damage, DamageInstigator.Get());
+    }
+    Destroy();
+}</code></pre>
+<p>常用开关速查：</p>
+<table>
+  <tr><th>参数</th><th>干嘛的</th></tr>
+  <tr><td><code>ProjectileGravityScale</code></td><td><code>0</code> 平飞；<code>1</code> 正常受重力；<code>&gt;1</code> 掉得更快；<code>&lt;0</code> 往上飘</td></tr>
+  <tr><td><code>bShouldBounce</code></td><td><code>false</code>：第一次被挡住就 Stop；<code>true</code>：会反弹，弹到速度低于阈值才 Stop</td></tr>
+  <tr><td><code>Bounciness</code> / <code>Friction</code></td><td>只在 <code>bShouldBounce = true</code> 时生效：反弹系数 / 摩擦</td></tr>
+  <tr><td><code>MaxSpeed</code></td><td><code>0</code> 表示不限速；做加速 / 追踪时一般设成初速度，防止越追越快</td></tr>
+  <tr><td><code>bRotationFollowsVelocity</code></td><td>让模型弹头始终朝着速度方向</td></tr>
+  <tr><td><code>HomingTargetComponent</code></td><td>配合 <code>bIsHomingProjectile = true</code>、<code>HomingAccelerationMagnitude</code> 做追踪</td></tr>
+  <tr><td><code>OnProjectileStop</code></td><td>停下来时广播（撞到东西且不反弹，或者被强制停止）</td></tr>
+  <tr><td><code>OnProjectileBounce</code></td><td>每次反弹都广播，签名里带 <code>const FVector&amp; ImpactVelocity</code></td></tr>
+</table>
+<p class="note">注意：<code>InitialSpeed &gt; 0</code> 时，引擎会在初始化阶段用“方向 × InitialSpeed”去覆盖 <code>Velocity</code> 的大小。本项目是在 <code>Launch</code> 里直接写速度，所以把 <code>InitialSpeed</code> 保持为 0。</p>
+</section>
+
+<!-- 3 -->
+<section id="sec3">
+<h2>3. 方式二：手写 Tick + AddActorWorldOffset 扫掠（旧版实现）</h2>
+<p>这是 03 篇改造之前的写法，用来搞明白“扫掠（Sweep）”到底在干嘛特别合适。注意这里的扫掠不是 <code>bSweepCollision</code>，而是 <code>AddActorWorldOffset</code> 这类 Move 接口上的 <code>bSweep</code> 参数。</p>
+<p>头文件里：</p>
+<pre><code>// 不要创建 ProjectileMovement，或者别让它参与移动
+virtual void Tick(float DeltaSeconds) override;
+FVector Velocity = FVector::ZeroVector;</code></pre>
+<pre><code>void AMyEnemyProjectile::Launch(const FVector&amp; Direction, float InSpeed, float InDamage, AActor* InInstigator)
+{
+    Velocity = Direction.GetSafeNormal() * InSpeed;
+    Damage = InDamage;
+    DamageInstigator = InInstigator;
+
+    if (InInstigator)
+    {
+        CollisionSphere-&gt;IgnoreActorWhenMoving(InInstigator, true);
+    }
+
+    SetLifeSpan(6.0f);
+}
+
+void AMyEnemyProjectile::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+
+    if (Velocity.IsNearlyZero())
+    {
+        return;
+    }
+
+    FHitResult Hit;
+    AddActorWorldOffset(Velocity * DeltaSeconds, true, &amp;Hit); // 第 2 个参数 = 开启扫掠
+
+    if (Hit.bBlockingHit)
+    {
+        AActor* HitActor = Hit.GetActor();
+        if (HitActor &amp;&amp; HitActor-&gt;Implements&lt;UMyDamageable&gt;())
+        {
+            IMyDamageable::Execute_ApplyDamage(HitActor, Damage, DamageInstigator.Get());
+        }
+        Destroy();
+    }
+}</code></pre>
+<ul>
+  <li>优点：完全自己说了算，想改速度、重力、追踪、每帧特效，直接在 <code>Tick</code> 里写。</li>
+  <li>缺点：忘了开 <code>bSweep</code> 就高速穿墙；碰撞、停止、生命周期全得自己维护。</li>
+  <li>别忘了 <code>PrimaryActorTick.bCanEverTick = true;</code>，不然 <code>Tick</code> 根本不跑。</li>
+</ul>
+</section>
+
+<!-- 4 -->
+<section id="sec4">
+<h2>4. 方式三：物理模拟 + 冲量 / 速度</h2>
+<p>想让子弹 / 投掷物吃真实的物理（翻滚、被爆炸炸飞、撞完真实地弹），就别再让 <code>UProjectileMovementComponent</code> 去挪它，改成让碰撞体当物理刚体。</p>
+<p>还是拿 <code>CollisionSphere</code>（根组件）举例：</p>
+<pre><code>void AMyEnemyProjectile::BeginPlay()
+{
+    Super::BeginPlay();
+
+    // QueryAndPhysics + SimulatePhysics 才能产生物理命中事件
+    CollisionSphere-&gt;SetSimulatePhysics(true);
+    CollisionSphere-&gt;SetEnableGravity(true);          // 手雷想下坠就 true；平飞就 false
+    CollisionSphere-&gt;SetNotifyRigidBodyCollision(true);
+    CollisionSphere-&gt;OnComponentHit.AddDynamic(this, &amp;AMyEnemyProjectile::OnPhysicsHit);
+}
+
+void AMyEnemyProjectile::Launch(const FVector&amp; Direction, float InSpeed, float InDamage, AActor* InInstigator)
+{
+    Damage = InDamage;
+    DamageInstigator = InInstigator;
+
+    // 直接给速度（不受质量影响）；也可以用 AddImpulse(Direction * Strength, NAME_None, true)
+    CollisionSphere-&gt;SetPhysicsLinearVelocity(Direction.GetSafeNormal() * InSpeed);
+    SetLifeSpan(6.0f);
+}
+
+UFUNCTION()
+void AMyEnemyProjectile::OnPhysicsHit(
+    UPrimitiveComponent* HitComp,
+    AActor* OtherActor,
+    UPrimitiveComponent* OtherComp,
+    FVector NormalImpulse,
+    const FHitResult&amp; Hit)
+{
+    if (OtherActor &amp;&amp; OtherActor != this &amp;&amp; OtherActor-&gt;Implements&lt;UMyDamageable&gt;())
+    {
+        IMyDamageable::Execute_ApplyDamage(OtherActor, Damage, DamageInstigator.Get());
+    }
+    Destroy();
+}</code></pre>
+<ul>
+  <li>头文件里要声明 <code>UFUNCTION() void OnPhysicsHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult&amp; Hit);</code>。</li>
+  <li><code>SetPhysicsLinearVelocity</code> 是直接定速度；<code>AddImpulse</code> 的结果跟质量 / 冲量大小有关，更适合爆炸、击退、物理机关。</li>
+  <li><code>OnComponentHit</code> 不是 <code>OnProjectileStop</code>，别绑错；物理碰撞也不吃 <code>IgnoreActorWhenMoving</code> 那套扫掠忽略名单，发射者过滤得另外想办法（出生点挪远、自定义碰撞通道等）。</li>
+  <li>缺点：物理模拟更不好控、性能更贵，联机同步也更麻烦；纯直线飞的子弹一般用不着。</li>
+</ul>
+</section>
+
+<!-- 5 -->
+<section id="sec5">
+<h2>5. 方式四：Hitscan 即时命中（射线 / 扫掠）</h2>
+<p>步枪、机枪这种“按下开火当场出结果”的武器，一般不生成飞行 Actor，而是直接查一次：</p>
+<pre><code>bool AMyWeapon::FireHitscan(const FVector&amp; Start, const FVector&amp; AimDir, float Range, float InDamage)
+{
+    FHitResult Hit;
+    FCollisionQueryParams QueryParams(TEXT("WeaponTrace"), true, this);
+    QueryParams.AddIgnoredActor(this);
+
+    const FVector End = Start + AimDir.GetSafeNormal() * Range;
+    const bool bHit = GetWorld()-&gt;LineTraceSingleByChannel(
+        Hit, Start, End, ECC_Visibility, QueryParams);
+
+    if (bHit)
+    {
+        if (AActor* HitActor = Hit.GetActor())
+        {
+            if (HitActor-&gt;Implements&lt;UMyDamageable&gt;())
+            {
+                IMyDamageable::Execute_ApplyDamage(HitActor, InDamage, this);
+            }
+        }
+        // 在 Hit.ImpactPoint / Hit.ImpactNormal 生成命中特效
+    }
+    return bHit;
+}</code></pre>
+<p>带半径的扫掠（霰弹枪、爆炸范围、容错更高的“子弹”）：</p>
+<pre><code>FCollisionShape Shape = FCollisionShape::MakeSphere(5.0f);
+GetWorld()-&gt;SweepSingleByChannel(Hit, Start, End, FQuat::Identity, ECC_Visibility, Shape, QueryParams);</code></pre>
+<ul>
+  <li>优点：没有子弹 Actor、没有飞行延迟，性能好、判定干脆，适合远距离精确射击。</li>
+  <li>缺点：没有真实弹道（躲不了、弹不了）；要做“曳光弹 / 拖尾”得另外生成纯视觉特效。</li>
+  <li>务必确认目标碰撞体对你选的 <code>TraceChannel</code> 是 <code>Block</code>；并 <code>AddIgnoredActor</code> 忽略自己，不然一枪打自己脸上。</li>
+  <li>多弹丸（霰弹）就循环 Trace 几次，每次给方向加一点随机散布。</li>
+</ul>
+</section>
+
+<!-- 6 -->
+<section id="sec6">
+<h2>6. 方式五：对象池 / 统一管理器（大量子弹）</h2>
+<p>现在木桩 3 秒发一发，<code>SpawnActor</code> + <code>Destroy</code> 完全够用。但如果每帧几十上百发，频繁建 / 拆 Actor 和组件就有开销了，可以：</p>
+
+<h3>6.1 对象池（反复用同一批子弹 Actor）</h3>
+<p>先建好一批 <code>AMyEnemyProjectile</code>，藏起来、关掉碰撞和移动；开火时拿一个出来重新 <code>Launch</code>；命中或过期了不 <code>Destroy</code>，而是：</p>
+<pre><code>// 伪代码：回收而不是销毁
+SetActorHiddenInGame(true);
+SetActorEnableCollision(false);
+ProjectileMovement-&gt;StopMovementImmediately();
+ProjectileMovement-&gt;SetComponentTickEnabled(false);</code></pre>
+<p>下次再用时反过来：设位置、显示、开碰撞、<code>ProjectileMovement-&gt;SetUpdatedComponent(CollisionSphere)</code>、重新激活组件、设 <code>Velocity</code>、重置 <code>SetLifeSpan</code>。重点是<strong>重置干净</strong>，不然会带着上一发的速度 / 伤害 / 寿命乱跑。</p>
+
+<h3>6.2 统一管理器（弹幕专用）</h3>
+<p>更极端的做法是干脆不生成子弹 Actor：用一个 <code>AMyProjectileManager</code> 存个数组：</p>
+<pre><code>struct FBulletData
+{
+    FVector Position;
+    FVector Velocity;
+    float Damage;
+    float Life;
+    TWeakObjectPtr&lt;AActor&gt; Instigator;
+};</code></pre>
+<p>管理器在 <code>Tick</code> 里遍历数组，自己做 <code>SweepSingleByChannel</code> 挪位置、判命中；渲染可以用 <code>UInstancedStaticMeshComponent</code> 或者粒子 / 特效，命中时生成一次特效就行。这样几十上百发子弹也不用建几十上百个 Actor。</p>
+<ul>
+  <li>优点：性能好，数量上限可控。</li>
+  <li>缺点：生命周期、重置、碰撞、声音 / 特效全要自己管，比直接 <code>SpawnActor</code> 复杂得多，有成规模的需求再上。</li>
+</ul>
+</section>
+
+<!-- 7 -->
+<section id="sec7">
+<h2>7. 方式六：追踪弹 / 曲线弹</h2>
+
+<h3>7.1 用 <code>UProjectileMovementComponent</code> 做追踪</h3>
+<p>它自带追踪支持：</p>
+<pre><code>// 在 Launch 或设置目标的函数里（目标必须已经存在）
+ProjectileMovement-&gt;MaxSpeed = InSpeed;                    // 追踪时必须限速，否则会越追越快
+ProjectileMovement-&gt;bIsHomingProjectile = true;
+ProjectileMovement-&gt;HomingTargetComponent = TargetActor-&gt;GetRootComponent();
+ProjectileMovement-&gt;HomingAccelerationMagnitude = 2000.0f; // 越大转向越快</code></pre>
+<p><code>HomingTargetComponent</code> 是弱引用组件指针，目标销毁后会自动失效；停下来的逻辑还是走 <code>OnProjectileStop</code>。</p>
+
+<h3>7.2 手写 <code>Tick</code> 做曲线 / 追踪</h3>
+<p>不用 <code>ProjectileMovement</code>，每帧把当前速度往目标方向插值，再自己扫掠：</p>
+<pre><code>const FVector Desired = (Target-&gt;GetActorLocation() - GetActorLocation()).GetSafeNormal() * Speed;
+Velocity = FMath::VInterpTo(Velocity, Desired, DeltaSeconds, TurnRate);
+
+FHitResult Hit;
+AddActorWorldOffset(Velocity * DeltaSeconds, true, &amp;Hit);
+if (Hit.bBlockingHit)
+{
+    // 扣血 + Destroy
+}</code></pre>
+<p>曲线弹（先往上再落下、螺旋、抛物线）同理：按时间参数算下一帧的位置，或者用曲线函数改速度再继续扫掠。想命中判得准，扫掠不能省。</p>
+</section>
+
+<!-- 8 -->
+<section id="sec8">
+<h2>8. 怎么选：对比表</h2>
+<table>
+  <tr><th>方案</th><th>真的在飞吗</th><th>性能 / 实现成本</th><th>典型用途</th></tr>
+  <tr><td><code>UProjectileMovementComponent</code></td><td>是</td><td>中 / 低，引擎负责扫掠和停止事件</td><td>直线飞弹、火箭、可配重力 / 反弹 / 追踪</td></tr>
+  <tr><td>手写 <code>Tick</code> + 扫掠</td><td>是</td><td>中 / 中，碰撞和状态全自己管</td><td>学习原理、高度自定义弹道</td></tr>
+  <tr><td>物理模拟 + 冲量 / 速度</td><td>是（真实物理）</td><td>较低 / 中高，受物理引擎影响</td><td>手雷、投掷物、能被爆炸推动的东西</td></tr>
+  <tr><td>Hitscan 射线 / 扫掠</td><td>否（瞬时）</td><td>最高 / 低</td><td>步枪、机枪、霰弹、激光</td></tr>
+  <tr><td>对象池 / 统一管理器</td><td>是（视觉和逻辑可分开）</td><td>高 / 高，得自己管理重置</td><td>弹幕游戏、大量子弹</td></tr>
+  <tr><td>追踪 / 曲线弹</td><td>是</td><td>中 / 中</td><td>导弹、法术弹、曲线轨迹</td></tr>
+</table>
+</section>
+
+<!-- 9 -->
+<section id="sec9">
+<h2>9. 常见坑</h2>
+<ol>
+  <li><strong><code>ProjectileMovement</code> 不走</strong>：没设 <code>UpdatedComponent</code>、没写 <code>Velocity</code>，或者写了 <code>InitialSpeed &gt; 0</code> 又没按它预期的方向给。</li>
+  <li><strong>用了 <code>bShouldBounce = true</code>，却指望第一次命中就触发 <code>OnProjectileStop</code> 扣血</strong>：开了反弹后，第一次碰撞触发的是 <code>OnProjectileBounce</code>，要等它停住才轮到 <code>OnProjectileStop</code>。</li>
+  <li><strong>追踪弹越飞越快</strong>：<code>MaxSpeed</code> 还是 <code>0</code>（不限速）；做追踪 / 加速时应该设成期望的最高速度。</li>
+  <li><strong>物理子弹不触发 <code>OnComponentHit</code></strong>：碰撞体没开 <code>QueryAndPhysics</code>、没 <code>SetSimulatePhysics(true)</code>、或者没 <code>SetNotifyRigidBodyCollision(true)</code>。</li>
+  <li><strong>Hitscan 打到自己 / 打不到人</strong>：没 <code>AddIgnoredActor(this)</code>；或者目标的碰撞体对所选 <code>TraceChannel</code> 不是 <code>Block</code>。</li>
+  <li><strong>对象池里的子弹行为乱套</strong>：回收时没清速度 / 伤害 / 生命周期 / 碰撞，复用时没重新设 <code>UpdatedComponent</code>。</li>
+  <li><strong>手写 <code>Tick</code> 穿墙</strong>：<code>AddActorWorldOffset</code> 的 <code>bSweep</code> 没传 <code>true</code>，或者移完没检查 <code>Hit.bBlockingHit</code>。</li>
+  <li><strong>两套移动同时开</strong>：既挂了 <code>UProjectileMovementComponent</code> 又给碰撞体 <code>SetSimulatePhysics(true)</code>，或者还留着 <code>Tick</code> 里手写的位移，结果互相打架。挑一种就行。</li>
+</ol>
+</section>
+
+<!-- 10 -->
+<section id="sec10">
+<h2>10. 小练习</h2>
+<ol>
+  <li>把当前子弹的 <code>ProjectileGravityScale</code> 改成 <code>1.0f</code>，看它往下掉；再在 <code>Launch</code> 里适当抬高发射仰角，让它还能打中玩家。</li>
+  <li>打开 <code>bShouldBounce = true</code>，绑 <code>OnProjectileBounce</code> 打印反弹次数，弹到第 3 次时手动 <code>Destroy()</code>。</li>
+  <li><a href="05_PlayerAttackAndHitDetection.html">05 篇</a> 已经用球形扫掠（<code>SweepMultiByChannel</code>）让玩家按 T 打木桩。试试把那里的 <code>DoAttackHit</code> 换成一次 <code>LineTraceSingleByChannel</code>，比较一下“射线打一条线”和“球扫一片”的手感差别。</li>
+  <li>给子弹加一个 <code>SetHomingTarget(AActor* Target)</code>，设置 <code>bIsHomingProjectile = true</code>、<code>MaxSpeed</code>、<code>HomingTargetComponent</code>，看它怎么追着移动的玩家飞。</li>
+  <li>想一想：要设计一把“每秒钟 60 发、每发 10 颗弹丸”的霰弹枪，你会选 Hitscan、对象池还是统一管理器？为什么？</li>
+</ol>
+</section>
+
+</main>
+
+<footer>
+  战斗循环教程 04 · 完 ｜ 回到主线：<a href="03_DummyTargetsAndProjectiles.html">03 木桩、飞弹与命中</a> ｜ 下一篇：<a href="05_PlayerAttackAndHitDetection.html">05 玩家攻击与命中</a>
+</footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>战斗循环 01 · 伤害接口与生命值组件</title>
+<style>
+/* 战斗循环教程（CombatLoop）样式 —— 已内嵌进每个 HTML，单篇拷走也能直接打开 */
+:root {
+  --bg: #f5f6f8;
+  --card: #ffffff;
+  --text: #1f2328;
+  --muted: #5b6470;
+  --border: #e3e6ea;
+  --accent: #b45309;
+  --code-bg: #1e222a;
+  --code-text: #e6e9ef;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  line-height: 1.8;
+  font-size: 16px;
+}
+.page { max-width: 940px; margin: 0 auto; padding: 28px 20px 80px; }
+
+/* 页头 */
+header.hero {
+  background: linear-gradient(135deg, #1f2937, #374151);
+  color: #fff;
+  border-radius: 14px;
+  padding: 26px 30px 22px;
+  margin-bottom: 22px;
+}
+header.hero .series {
+  font-size: 13px;
+  letter-spacing: .08em;
+  color: #fbbf24;
+  margin-bottom: 6px;
+}
+header.hero h1 { margin: 0 0 8px; font-size: 27px; line-height: 1.4; }
+header.hero p { margin: 6px 0; color: #d1d5db; font-size: 15px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.chips a {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  text-decoration: none;
+  font-size: 13px;
+  border: 1px solid rgba(255, 255, 255, .18);
+}
+.chips a:hover { background: rgba(255, 255, 255, .25); }
+.chips a.cur { background: #f59e0b; color: #111827; border-color: #f59e0b; font-weight: 600; }
+
+/* 正文卡片 */
+main.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 6px 30px 24px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .03);
+}
+h2 {
+  margin: 34px 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--border);
+  font-size: 22px;
+  line-height: 1.4;
+}
+h3 { margin: 24px 0 8px; font-size: 18px; line-height: 1.45; }
+h4 { margin: 18px 0 6px; font-size: 16px; }
+p { margin: 10px 0; }
+ul, ol { padding-left: 24px; }
+li { margin: 5px 0; }
+a { color: var(--accent); }
+
+/* 行内代码与代码块 */
+code {
+  font-family: "Cascadia Code", Consolas, "SFMono-Regular", Menlo, monospace;
+  font-size: .92em;
+  background: #eef0f3;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+pre {
+  background: var(--code-bg);
+  color: var(--code-text);
+  padding: 14px 16px;
+  border-radius: 10px;
+  overflow-x: auto;
+  line-height: 1.6;
+  font-size: 13.5px;
+  margin: 12px 0;
+}
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+
+/* 表格 */
+table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14.5px; }
+th, td { border: 1px solid var(--border); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: #f3f4f6; font-weight: 600; }
+tr:nth-child(even) td { background: #fafbfc; }
+
+/* 提示框 */
+blockquote {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-left: 4px solid #f59e0b;
+  background: #fffbeb;
+  border-radius: 0 8px 8px 0;
+  color: #4b5563;
+}
+blockquote p { margin: 4px 0; }
+.note, .warn, .tip {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border-left: 4px solid;
+  font-size: 15px;
+}
+.note { background: #eff6ff; border-color: #3b82f6; }
+.warn { background: #fef2f2; border-color: #ef4444; }
+.tip { background: #ecfdf5; border-color: #10b981; }
+.note p, .warn p, .tip p { margin: 4px 0; }
+
+/* 目录 */
+nav.toc {
+  background: #f9fafb;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  padding: 10px 22px 12px;
+  margin: 14px 0 4px;
+  font-size: 14.5px;
+}
+nav.toc .toc-title { font-weight: 600; margin: 2px 0 4px; }
+nav.toc ol { margin: 4px 0; padding-left: 22px; }
+nav.toc a { text-decoration: none; }
+nav.toc a:hover { text-decoration: underline; }
+
+footer {
+  margin-top: 26px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+footer a { color: var(--muted); }
+
+@media (max-width: 640px) {
+  main.card { padding: 4px 16px 18px; }
+  header.hero { padding: 20px 18px 16px; }
+  header.hero h1 { font-size: 22px; }
+}
+@media print {
+  body { background: #fff; }
+  main.card { border: none; box-shadow: none; }
+  header.hero { background: #1f2937 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="hero">
+  <div class="series">UE 4.27 · 战斗循环教程 · 01 / 05</div>
+  <h1>伤害接口与生命值组件</h1>
+  <p>一句话：先定一个“谁能挨打”的规矩（接口），再做一个专门算血的小零件（组件）。</p>
+  <p>本篇不碰武器、不碰 UI，只把“能受伤、会扣血、会报信”这三件事打牢。</p>
+  <nav class="chips">
+    <a class="cur" href="01_HealthComponent.html">01 生命值</a>
+    <a href="02_PlayerControllerHealthUI.html">02 控制器与血条</a>
+    <a href="03_DummyTargetsAndProjectiles.html">03 木桩与飞弹</a>
+    <a href="04_ProjectileLaunchMethods.html">04 子弹发射方式</a>
+    <a href="05_PlayerAttackAndHitDetection.html">05 玩家攻击与命中</a>
+  </nav>
+</header>
+
+<main class="card">
+
+<nav class="toc">
+  <div class="toc-title">目录</div>
+  <ol>
+    <li><a href="#sec1">这一篇要做出什么</a></li>
+    <li><a href="#sec2">为啥要这么绕：接口 + 组件</a></li>
+    <li><a href="#sec3">MyDamageable.h：门口挂“能挨打”的牌子</a></li>
+    <li><a href="#sec4">MyHealthComponent.h：血量小账本长啥样</a></li>
+    <li><a href="#sec5">MyHealthComponent.cpp：看它怎么干活</a></li>
+    <li><a href="#sec6">把账本装到玩家角色身上</a></li>
+    <li><a href="#sec7">编译与验证</a></li>
+    <li><a href="#sec8">02 篇怎么接着用这一套</a></li>
+    <li><a href="#sec9">常见坑清单</a></li>
+    <li><a href="#sec10">小练习</a></li>
+  </ol>
+</nav>
+
+<!-- 1 -->
+<section id="sec1">
+<h2>1. 这一篇要做出什么</h2>
+
+<p>做战斗之前，先把几个最基础的问题解决掉：</p>
+<ol>
+  <li>攻击打中了，<strong>血怎么扣</strong>？</li>
+  <li>血变了，<strong>血条和其它系统怎么知道</strong>？</li>
+  <li>血扣到 0，<strong>怎么保证“死亡”只处理一次</strong>？</li>
+  <li>以后还有敌人、木桶、可砸烂的墙，<strong>扣血代码总不能每出一种就重写一遍吧</strong>？</li>
+</ol>
+
+<p>这一篇做完以后，整条调用链长这样：</p>
+
+<pre><code>攻击方（玩家、AI、陷阱、子弹……）
+   │  只认“能不能挨打”的门牌，不管对面是人是鬼
+   ▼
+IMyDamageable::Execute_ApplyDamage(目标, 伤害, 发起者)
+   ▼
+AMyBaseCharacter::ApplyDamage_Implementation(...)   ← 角色自己只是“二传手”
+   ▼
+UMyHealthComponent                                 ← 真正管账的人
+   ├─ 血量变了   → OnHealthChanged(当前血, 最大血)
+   └─ 第一次归零 → OnDeath(凶手)
+          │
+          ▼
+   血条 UI / 死亡动画 / 音效 / 其它后续（谁想听谁听）</code></pre>
+
+<table>
+  <tr><th>东西</th><th>大白话</th><th>文件</th></tr>
+  <tr><td>接口 <code>IMyDamageable</code></td><td>“我能挨打”的门牌。攻击方只看门牌，不关心门后面是谁</td><td><code>Source/demo/MyDamageable.h</code></td></tr>
+  <tr><td>组件 <code>UMyHealthComponent</code></td><td>血量小账本：记当前血 / 上限，管扣血、回血、死亡，还会拿喇叭喊</td><td><code>Source/demo/MyHealthComponent.h/.cpp</code></td></tr>
+  <tr><td>角色 <code>AMyBaseCharacter</code></td><td>玩家角色。挂上“能挨打”的门牌，别人来打时把账转给小账本</td><td><code>Source/demo/MyBaseCharacter.h/.cpp</code></td></tr>
+</table>
+
+<p>对应代码提交：<code>08d1a34 feat(combat): add damage interface and health component</code>；引擎 UE 4.27，模块 <code>demo</code>。</p>
+</section>
+
+<!-- 2 -->
+<section id="sec2">
+<h2>2. 为啥要这么绕：接口 + 组件</h2>
+
+<h3>2.1 为什么要用接口，不直接 <code>Cast&lt;AMyBaseCharacter&gt;</code>？</h3>
+<p>先看“笨办法”长啥样：</p>
+<pre><code>if (AMyBaseCharacter* Player = Cast&lt;AMyBaseCharacter&gt;(HitActor))
+{
+    Player->TakeDamage(...);
+}</code></pre>
+<p>这样写，开火的代码只认识“玩家”这一种东西。过两天加了敌人 <code>AMyEnemy</code>、木桶、可破坏的墙，每个攻击点都要再补一堆 <code>if</code>。</p>
+<p>换成接口以后，攻击方只问一句“你能挨打吗”：</p>
+<pre><code>if (TargetActor &amp;&amp; TargetActor-&gt;Implements&lt;UMyDamageable&gt;())
+{
+    IMyDamageable::Execute_ApplyDamage(TargetActor, Damage, this);
+}</code></pre>
+<p>打个比方：充电器不关心插上来的是台灯还是冰箱，只要是同一种插头就给电。不管目标是玩家、敌人还是木桶，只要实现了 <code>IMyDamageable</code>，开火的代码一行都不用改。</p>
+
+<h3>2.2 为什么血量放进组件，不直接塞进角色类？</h3>
+<ul>
+  <li><strong>能复用</strong>：敌人蓝图直接把同一个 <code>UMyHealthComponent</code> 挂上，就也有血量逻辑了。</li>
+  <li><strong>活干得干净</strong>：组件只管数值和规则，不管血条怎么画、动画怎么播、Actor 什么时候销毁。</li>
+  <li><strong>好拼装</strong>：以后要给 Boss 加护盾，再挂一个护盾组件就行，不用改账本。</li>
+  <li><strong>好测试</strong>：这一篇验证时，就是直接对着组件调 <code>ApplyDamage</code> / <code>Heal</code>，连架都不用打。</li>
+</ul>
+<p>一句话：<strong>角色负责说“我能挨打”，组件负责“挨打之后怎么算账”。</strong></p>
+</section>
+
+<!-- 3 -->
+<section id="sec3">
+<h2>3. MyDamageable.h：门口挂“能挨打”的牌子</h2>
+
+<p>完整代码（<code>Source/demo/MyDamageable.h</code>）：</p>
+<pre><code>// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UObject/Interface.h"
+#include "MyDamageable.generated.h"
+
+// UINTERFACE 本身不是游戏逻辑，只用于让 UHT 生成反射信息
+UINTERFACE(MinimalAPI, BlueprintType)
+class UMyDamageable : public UInterface
+{
+	GENERATED_BODY()
+};
+
+/**
+ * “可受伤”接口：任何想被攻击命中的对象（玩家角色、敌人、可破坏物）实现它，
+ * 攻击方只依赖本接口，不需要知道对方具体是哪个类。
+ *
+ * C++ 实现方式：继承 public IMyDamageable，并重写 ApplyDamage_Implementation(...)。
+ * 蓝图实现方式：在 Class Settings → Interfaces 里添加 MyDamageable，实现 ApplyDamage 事件。
+ */
+class DEMO_API IMyDamageable
+{
+	// 注意：UE4.27 中含 BlueprintNativeEvent 的接口必须用 GENERATED_IINTERFACE_BODY()，
+	// 否则生成代码不会声明 ApplyDamage_Implementation 虚函数，派生类无法 override。
+	GENERATED_IINTERFACE_BODY()
+
+public:
+	/**
+	 * 受到伤害。
+	 * @param DamageAmount     伤害数值（正数）
+	 * @param DamageInstigator 造成伤害的 Actor（可为空，例如环境伤害）
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Combat")
+	void ApplyDamage(float DamageAmount, AActor* DamageInstigator);
+};</code></pre>
+
+<h3>3.1 为什么有两个类：<code>UMyDamageable</code> 和 <code>IMyDamageable</code>？</h3>
+<p>Unreal 的接口必须成双成对出现：</p>
+<ul>
+  <li><code>UMyDamageable</code>：继承 <code>UInterface</code>，是个 <code>UObject</code>，给引擎的反射和类型系统看。</li>
+  <li><code>IMyDamageable</code>：真正的 C++ 接口类，业务代码继承它、实现接口函数。</li>
+</ul>
+<p>记法：<strong>U 开头给引擎，I 开头给代码。</strong></p>
+
+<h3>3.2 头文件顺序：<code>.generated.h</code> 必须放最后</h3>
+<pre><code>#include "MyDamageable.generated.h"</code></pre>
+<p>UHT（Unreal Header Tool）会在编译前扫描带 <code>UCLASS</code>、<code>UINTERFACE</code>、<code>UFUNCTION</code> 这些标记的头文件，生成反射和胶水代码。这个 <code>.generated.h</code> 前面要是还有别的普通 <code>#include</code>，编译直接报错。同理，<code>MyHealthComponent.h</code> 里的 <code>MyHealthComponent.generated.h</code> 也必须放最后。</p>
+
+<h3>3.3 <code>UINTERFACE(MinimalAPI, BlueprintType)</code></h3>
+<ul>
+  <li><code>MinimalAPI</code>：只按需导出反射相关的符号，不整个类全导出。</li>
+  <li><code>BlueprintType</code>：允许把这个接口当蓝图变量或参数类型用。</li>
+  <li>这里没标 <code>CannotImplementInterfaceInBlueprint</code>，所以以后敌人蓝图也能在 <code>Class Settings → Interfaces</code> 里实现 <code>MyDamageable</code>。</li>
+</ul>
+
+<h3>3.4 <code>UFUNCTION(BlueprintCallable, BlueprintNativeEvent)</code></h3>
+<p>两个说明符各干各的：</p>
+<ul>
+  <li><code>BlueprintCallable</code>：蓝图里可以调这个函数。</li>
+  <li><code>BlueprintNativeEvent</code>：意思是“C++ 先给一份默认实现，蓝图想改还能改”。</li>
+</ul>
+<table>
+  <tr><th>写在哪</th><th>函数名</th></tr>
+  <tr><td>接口里声明</td><td><code>ApplyDamage</code></td></tr>
+  <tr><td>C++ 类里重写</td><td><code>ApplyDamage_Implementation</code></td></tr>
+  <tr><td>蓝图里重写</td><td>事件节点 <code>ApplyDamage</code></td></tr>
+</table>
+<p>所以 <code>AMyBaseCharacter</code> 里写的是下面这样，而不是直接重写 <code>ApplyDamage</code>：</p>
+<pre><code>virtual void ApplyDamage_Implementation(float DamageAmount, AActor* DamageInstigator) override;</code></pre>
+
+<h3>3.5 踩过的坑一：<code>GENERATED_BODY()</code> 换成 <code>GENERATED_IINTERFACE_BODY()</code></h3>
+<p>最开始 <code>IMyDamageable</code> 里写的是 <code>GENERATED_BODY()</code>，编译时报：</p>
+<pre><code>error C2039: "ApplyDamage_Implementation": 不是 "IMyDamageable" 的成员</code></pre>
+<p>原因是：UE 4.27 里带 <code>BlueprintNativeEvent</code> 的接口，UHT 生成的 thunk 会去调用 <code>P_THIS-&gt;ApplyDamage_Implementation(...)</code>，但如果接口这半边用了 <code>GENERATED_BODY()</code>，UHT 就不会在 <code>IMyDamageable</code> 里声明这个虚函数。</p>
+<p>把 <code>IMyDamageable</code> 改成 <code>GENERATED_IINTERFACE_BODY()</code> 后，生成代码里才会出现：</p>
+<pre><code>virtual void ApplyDamage_Implementation(float DamageAmount, AActor* DamageInstigator) {};</code></pre>
+<p><code>UINTERFACE</code> 那半边 <code>UMyDamageable</code> 保持 <code>GENERATED_BODY()</code> 不动就行。</p>
+<blockquote><p>记法：<strong>普通 UObject 类用 <code>GENERATED_BODY()</code>；带 <code>BlueprintNativeEvent</code> 函数的接口，<code>IMyXxx</code> 这半边用 <code>GENERATED_IINTERFACE_BODY()</code>。</strong></p></blockquote>
+
+<h3>3.6 踩过的坑二：调接口事件必须走 <code>Execute_</code></h3>
+<p>接口生成代码里，<code>IMyDamageable::ApplyDamage</code> 的函数体其实是一句：</p>
+<pre><code>check(0 &amp;&amp; "Do not directly call Event functions in Interfaces. Call Execute_ApplyDamage instead.");</code></pre>
+<p>所以下面这样写是错的，一跑就炸：</p>
+<pre><code>// 错误：运行时会触发 check
+Damageable-&gt;ApplyDamage(10.f, this);</code></pre>
+<p>正确姿势：</p>
+<pre><code>IMyDamageable::Execute_ApplyDamage(TargetActor, 10.f, this);</code></pre>
+<p>UHT 生成的 <code>Execute_ApplyDamage</code> 会自动处理“目标是在 C++ 里实现的，还是在蓝图里实现的”。以后写命中检测，大概就是这样：</p>
+<pre><code>void AMyProjectile::OnHit(AActor* OtherActor)
+{
+    if (OtherActor &amp;&amp; OtherActor != GetOwner() &amp;&amp; OtherActor-&gt;Implements&lt;UMyDamageable&gt;())
+    {
+        IMyDamageable::Execute_ApplyDamage(OtherActor, Damage, GetOwner());
+    }
+}</code></pre>
+<p>顺带一提：攻击方调用接口事件走 <code>Execute_ApplyDamage</code>；如果图省事直接调 <code>_Implementation</code>，蓝图里重写的那份就被绕过去了。</p>
+</section>
+
+<!-- 4 -->
+<section id="sec4">
+<h2>4. MyHealthComponent.h：血量小账本长啥样</h2>
+
+<h3>4.1 两个“大喇叭”（动态多播委托）</h3>
+<pre><code>DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FMyHealthChangedEvent, float, NewHealth, float, MaxHealth);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FMyDeathEvent, AActor*, Killer);</code></pre>
+<p>拆开看：</p>
+<ul>
+  <li><code>DECLARE_DYNAMIC_MULTICAST_DELEGATE_*</code>：声明一个动态多播委托。
+    <ul>
+      <li><code>DYNAMIC</code>：蓝图能用；C++ 用 <code>AddDynamic</code> 绑定，蓝图里用 <code>Bind Event</code>。</li>
+      <li><code>MULTICAST</code>：一对多。可以有好多人同时听，一广播全都叫到，没有返回值。</li>
+      <li><code>TwoParams</code> / <code>OneParam</code>：参数个数；后面跟着类型和名字。</li>
+    </ul>
+  </li>
+  <li><code>FMyHealthChangedEvent</code>：事件类型名，<code>F</code> 前缀。</li>
+  <li>参数名（<code>NewHealth</code>、<code>MaxHealth</code>）会显示在蓝图节点上。</li>
+</ul>
+<p>为什么血量变化报的是 <code>(当前血, 最大血)</code>，不是只报一个百分比？</p>
+<ul>
+  <li>血条：拿 <code>NewHealth / MaxHealth</code> 或 <code>GetHealthPercent()</code> 都行；</li>
+  <li>文字 UI：可能想显示 <code>70 / 100</code>；</li>
+  <li>以后做血条拖尾、低血量闪烁，也可能要用原始数字。</li>
+</ul>
+<p>一次广播把两样都给出去，听的人不用再回头问组件。</p>
+
+<h3>4.2 组件声明和成员</h3>
+<pre><code>UCLASS(ClassGroup = (Custom), meta = (BlueprintSpawnableComponent))
+class DEMO_API UMyHealthComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UMyHealthComponent();
+
+protected:
+	virtual void BeginPlay() override;
+
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Health")
+	float MaxHealth;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Health")
+	float CurrentHealth;
+
+	UPROPERTY(BlueprintAssignable, Category = "Health")
+	FMyHealthChangedEvent OnHealthChanged;
+
+	UPROPERTY(BlueprintAssignable, Category = "Health")
+	FMyDeathEvent OnDeath;
+
+	UFUNCTION(BlueprintCallable, Category = "Health")
+	void ApplyDamage(float DamageAmount, AActor* DamageInstigator);
+
+	UFUNCTION(BlueprintCallable, Category = "Health")
+	void Heal(float Amount);
+
+	UFUNCTION(BlueprintPure, Category = "Health")
+	bool IsDead() const;
+
+	UFUNCTION(BlueprintPure, Category = "Health")
+	float GetHealthPercent() const;
+};</code></pre>
+<ul>
+  <li>继承 <code>UActorComponent</code> 而不是 <code>USceneComponent</code>：账本没有位置、旋转、缩放，只是挂在 Actor 上的一坨数据和逻辑。</li>
+  <li><code>BlueprintSpawnableComponent</code>：允许在蓝图里手动加这个组件。不过本项目是在 C++ 构造函数里建的，所以 <code>BP_MyBaseCharacter</code> 自动就继承了它。</li>
+  <li><code>MaxHealth</code> 用 <code>EditAnywhere</code>：可以在蓝图 Class Defaults 或实例的 Details 面板里改。</li>
+  <li><code>CurrentHealth</code> 用 <code>VisibleAnywhere</code>：只能看不能直接改。防止有人在蓝图里随手把它改成 999 或 -50 把规则搞崩；要改只能走 <code>ApplyDamage()</code> 和 <code>Heal()</code>。</li>
+  <li><code>UPROPERTY</code> 不只是“给编辑器看的”，它也让反射系统认识这个成员，蓝图才能读写。</li>
+  <li><code>OnHealthChanged</code> / <code>OnDeath</code> 用 <code>BlueprintAssignable</code>：把喇叭挂到蓝图上，Event Graph 里能 <code>Bind Event</code>；C++ 里用 <code>AddDynamic</code> / <code>RemoveDynamic</code> 绑定、解绑。</li>
+</ul>
+
+<h3>4.3 对外函数一览</h3>
+<table>
+  <tr><th>函数</th><th>标记</th><th>干啥的</th></tr>
+  <tr><td><code>ApplyDamage</code></td><td><code>BlueprintCallable</code></td><td>扣血，广播血量变化；归零时再广播死亡</td></tr>
+  <tr><td><code>Heal</code></td><td><code>BlueprintCallable</code></td><td>回血，广播血量变化</td></tr>
+  <tr><td><code>IsDead</code></td><td><code>BlueprintPure</code></td><td>问一句：死了没？</td></tr>
+  <tr><td><code>GetHealthPercent</code></td><td><code>BlueprintPure</code></td><td>问一句：现在百分之多少血？（0～1）</td></tr>
+</table>
+<p><code>BlueprintPure</code> 表示“纯查询、不改东西”，蓝图里是个没有执行引脚的纯节点，函数本身也是 <code>const</code>。</p>
+</section>
+
+<!-- 5 -->
+<section id="sec5">
+<h2>5. MyHealthComponent.cpp：看它怎么干活</h2>
+
+<h3>5.1 构造函数</h3>
+<pre><code>UMyHealthComponent::UMyHealthComponent()
+{
+	// 纯数据/事件组件，不需要每帧更新
+	PrimaryComponentTick.bCanEverTick = false;
+
+	MaxHealth = 100.0f;
+	CurrentHealth = MaxHealth;
+}</code></pre>
+<ul>
+  <li>关掉 Tick：血量只在挨打或治疗时才变，没必要时时刻刻更新。</li>
+  <li>默认 100 血。</li>
+</ul>
+<p>注意：这里写 <code>CurrentHealth = MaxHealth</code> 只是给对象一个像样的初值，<strong>真正的初始化放在 BeginPlay</strong>。</p>
+
+<h3>5.2 为什么非得在 <code>BeginPlay</code> 里再初始化一遍？</h3>
+<pre><code>void UMyHealthComponent::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// 蓝图的 Class Defaults 可能把 MaxHealth 改过，所以在这里再初始化当前值
+	MaxHealth = FMath::Max(MaxHealth, 1.0f);
+	CurrentHealth = MaxHealth;
+
+	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
+}</code></pre>
+<p>假设有人在蓝图 <code>BP_MyBaseCharacter</code> 的 Class Defaults 里把 <code>MaxHealth</code> 从 100 改成了 200：</p>
+<ul>
+  <li>先跑 C++ 构造函数：<code>MaxHealth = 100</code>，<code>CurrentHealth = 100</code>；</li>
+  <li>然后蓝图类默认值覆盖：<code>MaxHealth = 200</code>；</li>
+  <li>这时候要是不同步一遍，<code>CurrentHealth</code> 还是 100 —— 就变成“满血 200，开局只有 100”。</li>
+</ul>
+<p>所以在 <code>BeginPlay</code> 里做三件事：</p>
+<ol>
+  <li>给 <code>MaxHealth</code> 兜个底（至少 1），防止填 0 或负数导致算百分比时除零；</li>
+  <li>让 <code>CurrentHealth = MaxHealth</code>，保证开打时是满血；</li>
+  <li>广播一次初始状态。</li>
+</ol>
+<p>关于这次广播：</p>
+<ul>
+  <li>如果某个监听者在组件 <code>BeginPlay</code> 之前就绑好了，它能收到这个初始值；</li>
+  <li>但很多监听者是之后才建的（比如 02 篇里 PlayerController 创建 UI 之后才绑定），它们收不到这次广播。</li>
+</ul>
+<blockquote><p>规则：<strong>事件只负责通知“之后的变化”。谁订阅，谁就得在绑定完成后主动读一遍当前值。</strong> 02 篇里 PlayerController 绑完事件就立刻调了一次 <code>SetHealthPercent()</code>，就是这个道理。</p></blockquote>
+
+<h3>5.3 <code>ApplyDamage</code>：扣血流程</h3>
+<pre><code>void UMyHealthComponent::ApplyDamage(float DamageAmount, AActor* DamageInstigator)
+{
+	// 非法伤害或已死亡：直接忽略
+	if (DamageAmount &lt;= 0.0f || IsDead())
+	{
+		return;
+	}
+
+	const float OldHealth = CurrentHealth;
+	CurrentHealth = FMath::Clamp(CurrentHealth - DamageAmount, 0.0f, MaxHealth);
+	const float ActualDamage = OldHealth - CurrentHealth;
+
+	if (ActualDamage &lt;= 0.0f)
+	{
+		return;
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[Health] %s took %.1f damage from %s -&gt; %.1f/%.1f"),
+		*GetNameSafe(GetOwner()), ActualDamage, *GetNameSafe(DamageInstigator), CurrentHealth, MaxHealth);
+
+	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
+
+	if (IsDead())
+	{
+		OnDeath.Broadcast(DamageInstigator);
+	}
+}</code></pre>
+<p>一步一步看：</p>
+<ol>
+  <li><strong>先把门</strong>：<code>DamageAmount &lt;= 0</code> 直接忽略（不然“负数伤害”就变成回血了）；<code>IsDead()</code> 为真也直接忽略（人死透了不再受伤，保证死亡事件不会重复广播）。</li>
+  <li><strong>记下旧血</strong>：<code>OldHealth</code> 用来算这一下实际扣了多少。</li>
+  <li><strong>扣血并夹住</strong>：<code>FMath::Clamp</code> 把结果限制在 <code>[0, MaxHealth]</code>。比如 80 血挨 100 伤害，结果是 0，不是 -20。</li>
+  <li><strong>算实际伤害</strong>：<code>ActualDamage = OldHealth - CurrentHealth</code>，上例里是 80。这个数以后吸血、伤害统计、打日志都能用。</li>
+  <li><strong>打日志</strong>：用 <code>GetNameSafe()</code> 包一层，指针为空也不会炸。</li>
+  <li><strong>先广播 <code>OnHealthChanged</code></strong>：让血条先归零。</li>
+  <li><strong>再判断并广播 <code>OnDeath</code></strong>：先让 UI 归零，再触发死亡表现（播动画、销毁 Actor、结算分数……）。</li>
+</ol>
+<p><code>OnDeath</code> 只会广播一次：因为下一发伤害走到第 1 步就被 <code>IsDead()</code> 拦下了。</p>
+
+<h3>5.4 <code>Heal</code>：回血流程</h3>
+<pre><code>void UMyHealthComponent::Heal(float Amount)
+{
+	if (Amount &lt;= 0.0f || IsDead())
+	{
+		return;
+	}
+
+	const float OldHealth = CurrentHealth;
+	CurrentHealth = FMath::Clamp(CurrentHealth + Amount, 0.0f, MaxHealth);
+	if (CurrentHealth == OldHealth)
+	{
+		return;
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[Health] %s healed %.1f -&gt; %.1f/%.1f"),
+		*GetNameSafe(GetOwner()), CurrentHealth - OldHealth, CurrentHealth, MaxHealth);
+
+	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
+}</code></pre>
+<p>几个设计决定：</p>
+<ul>
+  <li>死了就不能治：<code>Heal</code> 对尸体无效。复活是另一回事，以后该单开一个 <code>Revive()</code> / <code>ResetHealth()</code>，别让 <code>Heal</code> 偷偷把人救活。</li>
+  <li>满血再治，数值没变就不广播，省得 UI 白刷新。</li>
+  <li>加过头了会被夹到 <code>MaxHealth</code>。</li>
+</ul>
+
+<h3>5.5 两个查询函数</h3>
+<pre><code>bool UMyHealthComponent::IsDead() const
+{
+	return CurrentHealth &lt;= 0.0f;
+}
+
+float UMyHealthComponent::GetHealthPercent() const
+{
+	return (MaxHealth &gt; 0.0f) ? FMath::Clamp(CurrentHealth / MaxHealth, 0.0f, 1.0f) : 0.0f;
+}</code></pre>
+<p><code>GetHealthPercent()</code> 返回 0～1，可以直接丢给 <code>UMyUIBase::SetHealthPercent()</code>。</p>
+</section>
+
+<!-- 6 -->
+<section id="sec6">
+<h2>6. 把账本装到玩家角色身上</h2>
+
+<h3>6.1 头文件</h3>
+<pre><code>#include "GameFramework/Character.h"
+#include "MyDamageable.h"
+#include "MyBaseCharacter.generated.h"
+
+class USpringArmComponent;
+class UAnimSequenceBase;
+class UMyHealthComponent;
+
+UCLASS()
+class DEMO_API AMyBaseCharacter : public ACharacter, public IMyDamageable
+{
+	GENERATED_BODY()</code></pre>
+<p>要点：</p>
+<ul>
+  <li>多重继承里，Unreal 的类放第一个，接口放后面。</li>
+  <li><code>UMyHealthComponent</code> 在头文件里只做前置声明（<code>class UMyHealthComponent;</code>），减少头文件依赖；<code>.cpp</code> 里真要用的时候再 <code>#include "MyHealthComponent.h"</code>。</li>
+</ul>
+<p>角色类里新增这些：</p>
+<pre><code>public:
+	virtual void ApplyDamage_Implementation(float DamageAmount, AActor* DamageInstigator) override;
+
+	UFUNCTION(BlueprintPure, Category = "Health")
+	UMyHealthComponent* GetHealthComponent() const { return HealthComponent; }
+
+protected:
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	UMyHealthComponent* HealthComponent;</code></pre>
+<ul>
+  <li><code>GetHealthComponent()</code> 返回 <code>UMyHealthComponent*</code>，蓝图里也能调，后面绑定事件要靠它。</li>
+  <li><code>HealthComponent</code> 的 <code>UPROPERTY</code> 管三件事：不让 GC 把组件回收掉、显示在细节面板、蓝图里只读。</li>
+  <li>放 <code>protected</code> 不放 <code>private</code>：子类以后要用得到。</li>
+</ul>
+
+<h3>6.2 构造函数里创建组件</h3>
+<pre><code>AMyBaseCharacter::AMyBaseCharacter()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	// 生命值组件：挂在角色身上，默认 100 血；蓝图 BP_MyBaseCharacter 自动继承该组件
+	HealthComponent = CreateDefaultSubobject&lt;UMyHealthComponent&gt;(TEXT("HealthComponent"));
+
+	// ... 其它初始化
+}</code></pre>
+<p><code>CreateDefaultSubobject</code> 把组件作为 C++ 原生默认子对象建出来，好处是：</p>
+<ul>
+  <li><code>BP_MyBaseCharacter</code> 自动继承，不用在蓝图里再手动加一次；</li>
+  <li>C++ 代码肯定拿得到这个组件；</li>
+  <li>验证时在蓝图 CDO 上确实能看到它：</li>
+</ul>
+<pre><code>/Game/Character/BP_MyBaseCharacter.Default__BP_MyBaseCharacter_C:HealthComponent
+Class 'MyHealthComponent'</code></pre>
+
+<h3>6.3 实现接口函数</h3>
+<pre><code>void AMyBaseCharacter::ApplyDamage_Implementation(float DamageAmount, AActor* DamageInstigator)
+{
+	if (HealthComponent)
+	{
+		HealthComponent-&gt;ApplyDamage(DamageAmount, DamageInstigator);
+	}
+}</code></pre>
+<ul>
+  <li>角色只负责“接单”：我是可受伤的，单子转给账本。</li>
+  <li>真正的规则都在组件里。</li>
+  <li><code>HealthComponent-&gt;ApplyDamage(...)</code> 是普通的 <code>BlueprintCallable</code> 成员函数，不是接口事件，所以可以直接点出来调用。</li>
+  <li>那个 <code>if</code> 只是防御：组件在构造函数里已经建好了，正常不会空。</li>
+</ul>
+<p>两个都叫 <code>ApplyDamage</code> 的调用，别搞混：</p>
+<table>
+  <tr><th>调用</th><th>谁调谁</th><th>怎么写</th></tr>
+  <tr><td>接口事件</td><td>外面的攻击者 → 可受伤对象</td><td><code>IMyDamageable::Execute_ApplyDamage(Target, ...)</code></td></tr>
+  <tr><td>组件方法</td><td>角色 → 自己的生命值组件</td><td><code>HealthComponent-&gt;ApplyDamage(...)</code></td></tr>
+</table>
+</section>
+
+<!-- 7 -->
+<section id="sec7">
+<h2>7. 编译与验证</h2>
+
+<h3>7.1 编译</h3>
+<pre><code>&amp; 'D:\Program Files\UE_4.27\Engine\Build\BatchFiles\Build.bat' demoEditor Win64 Development -Project='E:\UE_PROJECTS\UE_Demo\demo.uproject' -WaitMutex -FromMsBuild</code></pre>
+<p>结果：UHT 生成成功，<code>MyDamageable.gen.cpp</code>、<code>MyBaseCharacter.gen.cpp</code>、<code>MyBaseCharacter.cpp</code> 和 DLL 链接全部通过。</p>
+
+<h3>7.2 蓝图编译</h3>
+<p>用 <code>CompileAllBlueprints</code> 命令验证：<code>BP_MyBaseCharacter</code>、<code>bp_ui</code>、<code>bp_player_anim</code> 都编译通过。日志里会有一条引擎自带教程资产 <code>IWBE_Blutility</code> 的报错，跟本项目无关，基线阶段就有。</p>
+
+<h3>7.3 运行时逻辑验证</h3>
+<p>用 Python 加载 <code>/Game/NewMap</code>，找到关卡里的 <code>BP_MyBaseCharacter_C</code> 实例，拿到它的 <code>HealthComponent</code>，依次调用：</p>
+<table>
+  <tr><th>操作</th><th>预期</th><th>实际结果</th></tr>
+  <tr><td>初始生命值</td><td>100</td><td><code>100.0</code></td></tr>
+  <tr><td><code>ApplyDamage(30)</code></td><td>100 → 70</td><td><code>70.0</code></td></tr>
+  <tr><td><code>Heal(10)</code></td><td>70 → 80</td><td><code>80.0</code></td></tr>
+  <tr><td><code>ApplyDamage(100)</code></td><td>80 → 0（夹取）</td><td><code>0.0</code></td></tr>
+  <tr><td><code>IsDead()</code></td><td>True</td><td><code>True</code></td></tr>
+  <tr><td>死亡后 <code>Heal(50)</code></td><td>忽略，保持 0</td><td><code>0.0</code></td></tr>
+  <tr><td>死亡后 <code>ApplyDamage(10)</code></td><td>忽略，保持 0</td><td><code>0.0</code></td></tr>
+</table>
+<p>日志输出：</p>
+<pre><code>[Health] MyMyBaseCharacter_2 took 30.0 damage from MyMyBaseCharacter_2 -&gt; 70.0/100.0
+[Health] MyMyBaseCharacter_2 healed 10.0 -&gt; 80.0/100.0
+[Health] MyMyBaseCharacter_2 took 80.0 damage from MyMyBaseCharacter_2 -&gt; 0.0/100.0</code></pre>
+<p>注意第三条日志里实际伤害是 <code>80.0</code>：当时只有 80 血，100 点伤害被夹到了 0，说明 <code>ActualDamage</code> 算对了。</p>
+<p>验证时还遇到一个现象：Python 里对蓝图 CDO 执行 <code>hasattr(cdo, 'apply_damage')</code> 返回 <code>False</code>。这只是 Python 绑定不会把接口事件直接镜像成同名属性，并不代表接口没生效。接口调用要走 Unreal 的接口消息机制；生命值组件的 <code>apply_damage</code> 是普通 UFUNCTION，Python 里能直接调，所以验证是用它完成的。</p>
+</section>
+
+<!-- 8 -->
+<section id="sec8">
+<h2>8. 02 篇怎么接着用这一套</h2>
+<p>下一篇要让 <code>AMyPlayerController</code> 来听生命值组件的喇叭：</p>
+<pre><code>// 伪代码示意
+UMyHealthComponent* HealthComp = Char-&gt;GetHealthComponent();
+
+HealthComp-&gt;OnHealthChanged.AddDynamic(this, &amp;AMyPlayerController::OnHealthChanged);
+HealthComp-&gt;OnDeath.AddDynamic(this, &amp;AMyPlayerController::OnDeath);
+
+// 绑定后立刻同步一次初始值，不能只等事件
+UIWidget-&gt;SetHealthPercent(HealthComp-&gt;GetHealthPercent());</code></pre>
+<p>对应的回调函数必须带 <code>UFUNCTION()</code>，参数要和委托一模一样：</p>
+<pre><code>UFUNCTION()
+void OnHealthChanged(float NewHealth, float MaxHealth);
+
+UFUNCTION()
+void OnDeath(AActor* Killer);</code></pre>
+<p>02 篇里 <code>AMyPlayerController</code> 要处理四件事：</p>
+<ul>
+  <li>在 <code>OnPossess</code> 时绑定新角色的事件；</li>
+  <li>用 <code>RemoveDynamic</code> 解绑旧角色的事件，别让旧角色的事件还打到控制器或 UI 上；</li>
+  <li>绑定后立刻同步一次初始值（UI 往往是在组件 <code>BeginPlay</code> 广播之后才建出来的）；</li>
+  <li>事件来了就把 <code>NewHealth / MaxHealth</code> 或 <code>GetHealthPercent()</code> 推给 <code>bp_ui</code> 的 <code>SetHealthPercent()</code>。</li>
+</ul>
+<p>以后再写攻击命中检测，命中代码只需要这一句，生命值组件和接口这一层就不用再动了：</p>
+<pre><code>IMyDamageable::Execute_ApplyDamage(HitActor, Damage, Attacker);</code></pre>
+<p class="note">命中检测和“木桩也能挨打”已经在 <a href="05_PlayerAttackAndHitDetection.html">05 篇</a> 里实装，可以对照看完整代码。</p>
+</section>
+
+<!-- 9 -->
+<section id="sec9">
+<h2>9. 常见坑清单</h2>
+<ol>
+  <li><strong><code>.generated.h</code> 必须是头文件最后一个 <code>#include</code>。</strong></li>
+  <li><strong>UE 4.27 里带 <code>BlueprintNativeEvent</code> 的接口，<code>IMyXxx</code> 要用 <code>GENERATED_IINTERFACE_BODY()</code>。</strong></li>
+  <li><strong>别直接调接口事件 <code>IMyDamageable::ApplyDamage</code></strong>，要走 <code>Execute_ApplyDamage</code>；也别从攻击方直接调 <code>_Implementation</code>，那样会绕过蓝图里的实现。</li>
+  <li><strong><code>CurrentHealth = MaxHealth</code> 不能只写在构造函数里</strong>：蓝图 Class Defaults 会在后面覆盖 <code>MaxHealth</code>，所以 <code>BeginPlay</code> 里要再同步一次。</li>
+  <li><strong>事件只管“变化”，不管“初始值”</strong>：订阅者绑定完必须自己读一次当前值。</li>
+  <li><strong>组件别越界</strong>：不要在组件里操作 UI、播动画、销毁 Actor，那些是订阅者的活。</li>
+  <li><strong>死亡只广播一次</strong>：入口处的 <code>IsDead()</code> 守门保证了这一点。</li>
+  <li><strong>先报血量变化，再报死亡</strong>：让 UI 先归零，再演死亡。</li>
+  <li><strong><code>AddDynamic</code> 绑的函数必须是 <code>UFUNCTION()</code></strong>，参数签名也得一致；要换绑或销毁前记得 <code>RemoveDynamic</code>。</li>
+  <li><strong>动态多播委托适合低频事件</strong>：血量变化不常发生，拿它当事件挺合适；别在 Tick 里每帧广播。</li>
+</ol>
+</section>
+
+<!-- 10 -->
+<section id="sec10">
+<h2>10. 小练习</h2>
+<ol>
+  <li>在 <code>BP_MyBaseCharacter</code> 的 Class Defaults 里把 <code>MaxHealth</code> 临时改成 250，看开局是不是 <code>250 / 250</code>。想一想：为啥非得靠 <code>BeginPlay</code> 里那次初始化才行？</li>
+  <li>如果以后要加一个 <code>Revive()</code> 复活函数，“复活后还能再正常触发一次 <code>OnDeath</code>”该怎么做？提示：重置 <code>CurrentHealth</code>，再想想用不用单开一个“复活事件”。</li>
+  <li>如果敌人要有另一套受伤规则（比如先扣护盾再扣血），是改 <code>UMyHealthComponent</code>，还是给敌人再组合一个护盾组件？为什么？</li>
+  <li>自己写一段代码：找一个实现了 <code>IMyDamageable</code> 的 Actor，调接口打它 25 点伤害，体会一下 <code>Execute_ApplyDamage</code> 的写法。</li>
+</ol>
+</section>
+
+</main>
+
+<footer>
+  战斗循环教程 01 · 完 ｜ 下一篇：<a href="02_PlayerControllerHealthUI.html">02 控制器、血条与死亡</a>
+</footer>
+
+</div>
+</body>
+</html>
