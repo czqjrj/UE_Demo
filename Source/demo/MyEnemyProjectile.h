@@ -4,23 +4,26 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Engine/EngineTypes.h"
 #include "MyEnemyProjectile.generated.h"
 
 class USphereComponent;
 class UStaticMeshComponent;
+class UProjectileMovementComponent;
 
 /**
  * 木桩发射的子弹：一个会飞、会撞、会扣血的小 Actor。
  *
- * 组件（就 2 个）：
+ * 组件（3 个）：
  *  - CollisionSphere：根组件，只管碰撞；只 Block Pawn 与 WorldStatic，其余通道 Ignore；
  *  - MeshComponent：Blender 做的飞弹模型 /Game/Meshes/EnemyProjectile/SM_EnemyProjectile
- *    （弹头朝 +X，约 34cm 长），NoCollision，纯外观。
+ *    （弹头朝 +X，约 34cm 长），NoCollision，纯外观；
+ *  - ProjectileMovement：UProjectileMovementComponent，负责匀速直线飞行与扫掠碰撞检测。
  *
  * 生命周期：
  *  1. AMyDummyTarget::FireAtPlayer 里 SpawnActor 出来，然后调用 Launch(...) 给方向和速度；
- *  2. 每帧 Tick 用 AddActorWorldOffset(位移, bSweep=true, &Hit) 边飞边扫掠；
- *  3. 撞到东西：如果命中的 Actor 实现了 IMyDamageable（玩家角色就是），
+ *  2. ProjectileMovement 每帧自动位移并扫掠；命中阻挡物时停止并触发 OnProjectileStop；
+ *  3. OnProjectileStop：如果命中的 Actor 实现了 IMyDamageable（玩家角色就是），
  *     调用 IMyDamageable::Execute_ApplyDamage 扣血，然后 Destroy 自己；
  *  4. 6 秒没撞到任何东西也会自动销毁（SetLifeSpan），不会留在场景里。
  */
@@ -41,9 +44,13 @@ public:
 	 */
 	void Launch(const FVector& Direction, float InSpeed, float InDamage, AActor* InInstigator);
 
-	virtual void Tick(float DeltaSeconds) override;
-
 protected:
+	virtual void BeginPlay() override;
+
+	/** 投射物停止时由 ProjectileMovement 的 OnProjectileStop 回调：扣血（若可受伤）并销毁。 */
+	UFUNCTION()
+	void OnProjectileStop(const FHitResult& ImpactResult);
+
 	/** 碰撞球（根组件），半径 15cm，负责扫掠命中。 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Projectile")
 	USphereComponent* CollisionSphere;
@@ -52,10 +59,11 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Projectile")
 	UStaticMeshComponent* MeshComponent;
 
-private:
-	/** 当前飞行速度（cm/s）；没调用 Launch 之前是零向量，Tick 直接返回。 */
-	FVector Velocity;
+	/** 投射物移动组件：负责飞行位移、扫掠碰撞、旋转朝向速度方向。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Projectile")
+	UProjectileMovementComponent* ProjectileMovement;
 
+private:
 	/** 命中造成的伤害。 */
 	float Damage;
 

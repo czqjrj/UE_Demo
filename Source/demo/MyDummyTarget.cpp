@@ -11,8 +11,13 @@
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
+/**
+ * 木桩目标类的构造函数
+ * 初始化木桩的基本参数、组件和属性
+ */
 AMyDummyTarget::AMyDummyTarget()
 {
+	// 设置该Actor不使用Tick更新，提高性能
 	PrimaryActorTick.bCanEverTick = false;
 
 	// 默认战斗参数：每 3 秒一发、每发 10 点伤害、弹速 1500cm/s
@@ -54,8 +59,13 @@ void AMyDummyTarget::BeginPlay()
 	}
 }
 
+/**
+ * @brief 木桩敌人向玩家开火的函数
+ * 该函数处理检查配置、瞄准玩家、生成子弹并发射的完整流程
+ */
 void AMyDummyTarget::FireAtPlayer()
 {
+	// 检查是否有子弹类配置，没有则直接返回
 	if (!ProjectileClass)
 	{
 		return;
@@ -83,6 +93,7 @@ void AMyDummyTarget::FireAtPlayer()
 	// 木桩是 BlockAll，不强制 AlwaysSpawn 的话可能因为和地形/树重叠而不生成子弹
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
+	// 尝试生成子弹并发射
 	AMyEnemyProjectile* Bullet = GetWorld()->SpawnActor<AMyEnemyProjectile>(ProjectileClass, SpawnLocation, Direction.Rotation(), SpawnParams);
 	if (Bullet)
 	{
