@@ -21,11 +21,16 @@ class UProjectileMovementComponent;
  *  - ProjectileMovement：UProjectileMovementComponent，负责匀速直线飞行与扫掠碰撞检测。
  *
  * 生命周期：
- *  1. AMyDummyTarget::FireAtPlayer 里 SpawnActor 出来，然后调用 Launch(...) 给方向和速度；
- *  2. ProjectileMovement 每帧自动位移并扫掠；命中阻挡物时停止并触发 OnProjectileStop；
+ *  1. AMyDummyTarget::FireAtPlayer 里 SpawnActor 出来，然后调用 Launch(...)：给速度、
+ *     记伤害/发起者、忽略发射者、挂 6 秒寿命；
+ *  2. ProjectileMovement 每帧自动位移并扫掠；命中阻挡物时停止并广播 OnProjectileStop
+ *     （BeginPlay 里用 AddDynamic 订阅的）；
  *  3. OnProjectileStop：如果命中的 Actor 实现了 IMyDamageable（玩家角色就是），
  *     调用 IMyDamageable::Execute_ApplyDamage 扣血，然后 Destroy 自己；
  *  4. 6 秒没撞到任何东西也会自动销毁（SetLifeSpan），不会留在场景里。
+ *
+ * 旧版是手写 Tick + AddActorWorldOffset 自己扫掠，现改用引擎组件；
+ * 两种方案的对比见 Docs/CombatLoop/04_ProjectileLaunchMethods.md。
  */
 UCLASS()
 class DEMO_API AMyEnemyProjectile : public AActor
@@ -36,7 +41,8 @@ public:
 	AMyEnemyProjectile();
 
 	/**
-	 * 起飞：设置速度、伤害和伤害来源。生成子弹的人（木桩）在 SpawnActor 之后调用它。
+	 * 起飞：设置速度、伤害和伤害来源，并做两样保险（忽略发射者 + 6 秒寿命）。
+	 * 生成子弹的人（木桩）在 SpawnActor 之后调用它，且只调用一次。
 	 * @param Direction    飞行方向（不用归一化）
 	 * @param InSpeed      飞行速度（cm/s）
 	 * @param InDamage     命中造成的伤害

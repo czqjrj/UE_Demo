@@ -12,12 +12,15 @@
 #include "UObject/ConstructorHelpers.h"
 
 /**
- * 木桩目标类的构造函数
- * 初始化木桩的基本参数、组件和属性
+ * 构造函数：搭一个"站着开枪的靶子"。
+ *
+ * 组件三件套：Root（Actor 原点 = 脚底）→ DummyMesh（Blender 木桩，BlockAll）
+ * → Muzzle（子弹生成点，胸口高度 Z=105）。
+ * 战斗数值在这里给默认值（3 秒一发 / 10 点伤害 / 1500cm/s），蓝图子类可覆盖。
  */
 AMyDummyTarget::AMyDummyTarget()
 {
-	// 设置该Actor不使用Tick更新，提高性能
+	// 木桩没有任何逐帧逻辑：开火靠定时器，命中判定在子弹那边，Tick 直接关掉
 	PrimaryActorTick.bCanEverTick = false;
 
 	// 默认战斗参数：每 3 秒一发、每发 10 点伤害、弹速 1500cm/s
@@ -48,11 +51,18 @@ AMyDummyTarget::AMyDummyTarget()
 	Muzzle->SetRelativeLocation(FVector(0.0f, 0.0f, 105.0f));
 }
 
+/**
+ * BeginPlay：挂循环开火定时器——木桩唯一的"主动行为"。
+ *
+ * SetTimer 五个要点：句柄（存成员，方便以后停表）/ 回调绑 this 的成员函数 /
+ * 周期 FireInterval / bLoop=true 循环触发 / 首次延迟 1 秒（给玩家一点开局反应时间）。
+ * 不需要 EndPlay 手动清定时器：Actor 销毁后，绑定在它身上的回调会自动失效。
+ */
 void AMyDummyTarget::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// 循环定时器：1 秒后开第一发，之后每 FireInterval 秒一发
+	// 循环定时器：1 秒后开第一发，之后每 FireInterval 秒一发（几个木桩之间没有错峰，会同帧齐射）
 	if (FireInterval > 0.0f)
 	{
 		GetWorldTimerManager().SetTimer(FireTimerHandle, this, &AMyDummyTarget::FireAtPlayer, FireInterval, true, 1.0f);
@@ -60,29 +70,34 @@ void AMyDummyTarget::BeginPlay()
 }
 
 /**
- * @brief 木桩敌人向玩家开火的函数
- * 该函数处理检查配置、瞄准玩家、生成子弹并发射的完整流程
+ * FireAtPlayer：定时器回调，走"检查配置 → 找玩家 → 生成子弹 → 交给子弹飞"四步。
+ *
+ * 职责切分要拎清：木桩只把子弹"造出来 + 指个方向"，
+ * 飞行、命中判定、扣血全在 AMyEnemyProjectile 里，木桩从不碰玩家的血量。
+ * 任何前置条件不满足（没配子弹类、没有玩家）就直接返回，不生半成品子弹。
  */
 void AMyDummyTarget::FireAtPlayer()
 {
-	// 检查是否有子弹类配置，没有则直接返回
+	// 蓝图子类如果把子弹类清空了，这里静默停火（不算错误，可能是有意"关闭开火"）
 	if (!ProjectileClass)
 	{
 		return;
 	}
 
-	// 只打 0 号玩家；关卡里的玩家是 BP_MyBaseCharacter（父类 AMyBaseCharacter）
+	// 只打 0 号玩家；关卡里的玩家是 BP_MyBaseCharacter（父类 AMyBaseCharacter），
+	// Cast 失败说明玩家 Pawn 不是我们的角色（比如换成了默认 Pawn），直接停火
 	AMyBaseCharacter* PlayerChar = Cast<AMyBaseCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
 	if (!PlayerChar)
 	{
 		return;
 	}
 
-	// 从胸口瞄准玩家的 Actor 原点（胶囊体中心，大致是胸口高度），弹道基本水平
+	// 从胸口瞄准玩家的 Actor 原点（胶囊体中心，大致是胸口高度），两点高度接近，弹道基本水平；
+	// GetSafeNormal 顺便防住"玩家和枪口重合"时的零向量除法
 	const FVector Start = Muzzle->GetComponentLocation();
 	const FVector Direction = (PlayerChar->GetActorLocation() - Start).GetSafeNormal();
 
-	// 木桩转身面向玩家（模型正面是 +X，纯观感）
+	// 木桩转身面向玩家（模型正面是 +X，只转 Yaw 不歪头，纯观感）
 	SetActorRotation(FRotator(0.0f, Direction.Rotation().Yaw, 0.0f));
 
 	// 子弹生成点再沿射击方向前移 80cm，出膛就在模型外面（木桩模型最向前伸出约 64cm）
@@ -93,7 +108,8 @@ void AMyDummyTarget::FireAtPlayer()
 	// 木桩是 BlockAll，不强制 AlwaysSpawn 的话可能因为和地形/树重叠而不生成子弹
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	// 尝试生成子弹并发射
+	// 生成并起飞：位置沿射击方向前移后的出生点，旋转直接给 Direction，
+	// 即使 bRotationFollowsVelocity 关闭，模型初始朝向也是对的
 	AMyEnemyProjectile* Bullet = GetWorld()->SpawnActor<AMyEnemyProjectile>(ProjectileClass, SpawnLocation, Direction.Rotation(), SpawnParams);
 	if (Bullet)
 	{

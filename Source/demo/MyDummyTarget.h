@@ -37,9 +37,10 @@ public:
 	AMyDummyTarget();
 
 protected:
+	/** 挂循环开火定时器（木桩唯一的主动行为，之后不再有任何逐帧逻辑）。 */
 	virtual void BeginPlay() override;
 
-	/** 定时器回调：朝当前玩家发射一发子弹。 */
+	/** 定时器回调：朝当前玩家发射一发子弹；命中与扣血由子弹自己完成。 */
 	void FireAtPlayer();
 
 	/** 根组件（Actor 原点 = 木桩脚底）。 */
