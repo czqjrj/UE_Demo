@@ -35,9 +35,8 @@ protected:
 
 private:
 	/**
-	 * 在玩家周围按固定偏移摆放几个训练木桩。
-	 * 偏移在玩家局部坐标系里定义（X 前方、Y 右侧），并向下打射线贴合地面；
-	 * 取不到玩家 Pawn 时退回 PlayerStart 的位置；都取不到则跳过生成并打印警告。
+	 * 在玩家前方按固定偏移生成 4 个训练木桩（AMyDummyTarget）。
+	 * 取不到玩家 Pawn 时跳过并打印警告。
 	 */
 	void SpawnDummyTargets();
 };
