@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>战斗循环 06 · 火球与胜负结算：F / 右键放火球、您胜了！/ 您失败了！</title>
+<style>
+/* 战斗循环教程（CombatLoop）样式 —— 已内嵌进每个 HTML，单篇拷走也能直接打开 */
+:root {
+  --bg: #f5f6f8;
+  --card: #ffffff;
+  --text: #1f2328;
+  --muted: #5b6470;
+  --border: #e3e6ea;
+  --accent: #b45309;
+  --code-bg: #1e222a;
+  --code-text: #e6e9ef;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  line-height: 1.8;
+  font-size: 16px;
+}
+.page { max-width: 940px; margin: 0 auto; padding: 28px 20px 80px; }
+
+/* 页头 */
+header.hero {
+  background: linear-gradient(135deg, #1f2937, #374151);
+  color: #fff;
+  border-radius: 14px;
+  padding: 26px 30px 22px;
+  margin-bottom: 22px;
+}
+header.hero .series {
+  font-size: 13px;
+  letter-spacing: .08em;
+  color: #fbbf24;
+  margin-bottom: 6px;
+}
+header.hero h1 { margin: 0 0 8px; font-size: 27px; line-height: 1.4; }
+header.hero p { margin: 6px 0; color: #d1d5db; font-size: 15px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.chips a {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  text-decoration: none;
+  font-size: 13px;
+  border: 1px solid rgba(255, 255, 255, .18);
+}
+.chips a:hover { background: rgba(255, 255, 255, .25); }
+.chips a.cur { background: #f59e0b; color: #111827; border-color: #f59e0b; font-weight: 600; }
+
+/* 正文卡片 */
+main.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 6px 30px 24px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .03);
+}
+h2 {
+  margin: 34px 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--border);
+  font-size: 22px;
+  line-height: 1.4;
+}
+h3 { margin: 24px 0 8px; font-size: 18px; line-height: 1.45; }
+h4 { margin: 18px 0 6px; font-size: 16px; }
+p { margin: 10px 0; }
+ul, ol { padding-left: 24px; }
+li { margin: 5px 0; }
+a { color: var(--accent); }
+
+/* 行内代码与代码块 */
+code {
+  font-family: "Cascadia Code", Consolas, "SFMono-Regular", Menlo, monospace;
+  font-size: .92em;
+  background: #eef0f3;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+pre {
+  background: var(--code-bg);
+  color: var(--code-text);
+  padding: 14px 16px;
+  border-radius: 10px;
+  overflow-x: auto;
+  line-height: 1.6;
+  font-size: 13.5px;
+  margin: 12px 0;
+}
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+
+/* 表格 */
+table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14.5px; }
+th, td { border: 1px solid var(--border); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: #f3f4f6; font-weight: 600; }
+tr:nth-child(even) td { background: #fafbfc; }
+
+/* 提示框 */
+blockquote {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-left: 4px solid #f59e0b;
+  background: #fffbeb;
+  border-radius: 0 8px 8px 0;
+  color: #4b5563;
+}
+blockquote p { margin: 4px 0; }
+.note, .warn, .tip {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border-left: 4px solid;
+  font-size: 15px;
+}
+.note { background: #eff6ff; border-color: #3b82f6; }
+.warn { background: #fef2f2; border-color: #ef4444; }
+.tip { background: #ecfdf5; border-color: #10b981; }
+.note p, .warn p, .tip p { margin: 4px 0; }
+
+/* 目录 */
+nav.toc {
+  background: #f9fafb;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  padding: 10px 22px 12px;
+  margin: 14px 0 4px;
+  font-size: 14.5px;
+}
+nav.toc .toc-title { font-weight: 600; margin: 2px 0 4px; }
+nav.toc ol { margin: 4px 0; padding-left: 22px; }
+nav.toc a { text-decoration: none; }
+nav.toc a:hover { text-decoration: underline; }
+
+footer {
+  margin-top: 26px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+footer a { color: var(--muted); }
+
+@media (max-width: 640px) {
+  main.card { padding: 4px 16px 18px; }
+  header.hero { padding: 20px 18px 16px; }
+  header.hero h1 { font-size: 22px; }
+}
+@media print {
+  body { background: #fff; }
+  main.card { border: none; box-shadow: none; }
+  header.hero { background: #1f2937 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="hero">
+  <div class="series">UE 4.27 · 战斗循环教程 · 06 / 06</div>
+  <h1>火球与胜负结算：F / 右键放火球，打赢显示“您胜了！”，打输显示“您失败了！”</h1>
+  <p>一句话：按 <strong>F</strong> 或 <strong>鼠标右键</strong> 从身前甩出一颗火球 → 命中木桩扣 25 血 → 两发打碎 → 把 3 个木桩全打掉，屏幕正中弹出金色“您胜了！”并出现<strong>再来一局 / 退出游戏</strong>两个按钮；反过来被木桩打死，弹出红色“您失败了！”。按 <strong>R</strong> 或点按钮再来一局，按 <strong>Esc</strong> 或点按钮退出。</p>
+  <p>这一篇接在 <a href="05_PlayerAttackAndHitDetection.html">05 篇</a>后面：05 篇解决了“近战按 T 打木桩、击杀加分”，但没有解决“木桩在 7 米外、近战够不着”，也没有“一局结束了”的概念。06 篇补上这两块。</p>
+  <nav class="chips">
+    <a href="01_HealthComponent.html">01 生命值</a>
+    <a href="02_PlayerControllerHealthUI.html">02 控制器与血条</a>
+    <a href="03_DummyTargetsAndProjectiles.html">03 木桩与飞弹</a>
+    <a href="04_ProjectileLaunchMethods.html">04 子弹发射方式</a>
+    <a href="05_PlayerAttackAndHitDetection.html">05 玩家攻击与命中</a>
+    <a class="cur" href="06_FireballAndGameResult.html">06 火球与胜负结算</a>
+  </nav>
+</header>
+
+<main class="card">
+
+<nav class="toc">
+  <div class="toc-title">目录</div>
+  <ol>
+    <li><a href="#sec1">这一篇要做出什么</a></li>
+    <li><a href="#sec2">先看两条全链路</a></li>
+    <li><a href="#sec3">玩家火球：新建一个独立的投射物类</a></li>
+    <li><a href="#sec4">玩家按键：F / 鼠标右键 → CastFireball()</a></li>
+    <li><a href="#sec5">胜负结算（一）：GameMode 管对局状态</a></li>
+    <li><a href="#sec6">胜负结算（二）：PlayerController 显示提示</a></li>
+    <li><a href="#sec7">完整流程串一遍</a></li>
+    <li><a href="#sec8">编译与验证</a></li>
+    <li><a href="#sec9">常见坑</a></li>
+    <li><a href="#sec10">小练习</a></li>
+    <li><a href="#sec11">接下来还能往哪学</a></li>
+  </ol>
+</nav>
+
+<!-- 1 -->
+<section id="sec1">
+<h2>1. 这一篇要做出什么</h2>
+<p>做完这一篇，这个 demo 才真正“有始有终”：</p>
+<ol>
+  <li>进入关卡，玩家在 <strong>PlayerStart（出生点）</strong> 处被 GameMode 生成并附身，不用走近，站在原地就能按 <strong>F</strong> 或 <strong>鼠标右键</strong> 朝正前方甩出火球；</li>
+  <li>火球沿直线飞行，命中木桩扣 25 血（木桩 50 血，两发打掉）；打中树、墙、地形只消失不扣血；</li>
+  <li>3 个木桩全部打掉 → 屏幕正中央出现金色大字 <strong>您胜了！</strong>；</li>
+  <li>玩家被木桩打死 → 屏幕正中央出现红色大字 <strong>您失败了！</strong>，不再立刻退出游戏；</li>
+  <li>结算画面提供 <strong>再来一局</strong>（按 <strong>R</strong> 或点击按钮，重新加载当前关卡）和 <strong>退出游戏</strong>（按 <strong>Esc</strong> 或点击按钮）；</li>
+  <li>结算后角色不能再移动、挥拳、放火球；胜负只会结算一次，不会“先失败又弹出胜利”。</li>
+</ol>
+<p>这一篇新学的东西：</p>
+<table>
+  <tr><th>新东西</th><th>大白话</th><th>复用了什么</th></tr>
+  <tr><td><strong>独立投射物类 <code>AMyPlayerFireball</code></strong></td><td>玩家自己的火球，和木桩子弹互不干扰</td><td>03/04 篇的 <code>UProjectileMovementComponent</code>、01 篇的 <code>IMyDamageable</code> 接口</td></tr>
+  <tr><td><strong>一个动作绑两个键 + 冷却定时器</strong></td><td>F 和鼠标右键都能开火，0.5 秒内只能开一发</td><td>05 篇的 <code>BindAction</code>、<code>SetTimer</code></td></tr>
+  <tr><td><strong>占用位外观</strong></td><td>没有现成火焰美术，用引擎球体染橙色 + 橙色点光源先顶上</td><td><code>UStaticMeshComponent</code>、<code>UMaterialInstanceDynamic</code>、<code>UPointLightComponent</code></td></tr>
+  <tr><td><strong>GameMode 对局状态机</strong></td><td>数还剩几个木桩，全没了算赢，玩家死了算输，只广播一次</td><td>05 篇的 <code>OnDeath</code> 订阅、<code>OnScoreChanged</code> 动态多播委托套路</td></tr>
+  <tr><td><strong>Slate 屏幕结算界面</strong></td><td>不改蓝图资产，用纯 C++ 在屏幕正中最上层画大字、提示和按钮</td><td>PlayerController 持有界面、<code>Viewport</code> 的概念</td></tr>
+  <tr><td><strong>再来一局</strong></td><td>按 R 或点按钮，用 <code>UGameplayStatics::OpenLevel</code> 重新加载当前关卡</td><td>PlayerController 会话级输入、<code>FInputModeGameAndUI</code></td></tr>
+</table>
+</section>
+
+<!-- 2 -->
+<section id="sec2">
+<h2>2. 先看两条全链路</h2>
+
+<h3>2.1 火球：按 F / 鼠标右键之后</h3>
+<pre><code>按下 F 或 鼠标右键
+  ▼
+DefaultInput.ini: ActionName="PlayerFireball" 的两条 ActionMapping
+  ▼
+SetupPlayerInputComponent: BindAction("PlayerFireball", IE_Pressed, this, &amp;AMyBaseCharacter::CastFireball)
+  ▼
+AMyBaseCharacter::CastFireball()
+  ├─ 冷却没好 / 没有火球类 / 已死 → 直接 return
+  ├─ 出生点 = 角色中心 + 角色正前方 90cm
+  ├─ SpawnActor&lt;AMyPlayerFireball&gt;(FireballClass, 出生点, 前方朝向, AlwaysSpawn)
+  ├─ Fireball-&gt;Launch(前方, FireballSpeed, FireballDamage, this)
+  │     ├─ ProjectileMovement-&gt;Velocity = 前方 * 2200
+  │     ├─ 记下伤害与发起者；IgnoreActorWhenMoving(玩家, true)
+  │     └─ SetLifeSpan(4 秒)（4 秒没撞东西就自己消失）
+  ├─ bFireballReady = false，0.5 秒后定时器调用 ResetFireballCooldown()
+  ▼
+火焰球沿直线飞行（无重力）
+  ▼
+撞到东西 → ProjectileMovement 触发 OnProjectileStop(ImpactResult)
+  ├─ 命中者实现了 IMyDamageable 且不是发射者 → Execute_ApplyDamage(命中者, 25, 玩家)
+  └─ 无论撞到目标还是墙 → Destroy() 自己
+  ▼
+木桩 ApplyDamage → HealthComponent-&gt;ApplyDamage → 25/50 → 0/50
+  → 05 篇的 OnDeath → 木桩销毁 + GameMode 加分 +10 → 分数 UI 更新</code></pre>
+
+<h3>2.2 胜负：一局是怎么结束的</h3>
+<pre><code>玩家把最后一个木桩打死
+  ▼
+GameMode HandleDummyDeath：AddScore(10) → RemainingDummies 3 → 2 → 1 → 0
+  ▼
+EndGame(true)：bGameEnded = true → OnGameEnded.Broadcast(true)
+  ▼
+PlayerController OnGameEnded(true) → ShowResult(true)
+  ├─ DisableInput(this)：角色不再响应 WASD/T/F（R / Esc 在控制器上，仍然有效）
+  ├─ AddResultWidget：Slate 全屏半透明遮罩 + 居中金色大字“您胜了！”+“按 R 再来一局 ｜ 按 Esc 退出游戏”+ 两个按钮
+  │     → GEngine-&gt;GameViewport-&gt;AddViewportWidgetContent(Widget, 100)
+  └─ bShowMouseCursor = true + SetInputMode(FInputModeGameAndUI)：显示鼠标指针，按钮可点击
+
+玩家血量归零
+  ▼
+玩家 HealthComponent 的 OnDeath → PlayerController::OnDeath(Killer)
+  ├─ 日志 [Combat] Player killed by ...
+  ├─ GameMode-&gt;NotifyPlayerDefeated() → EndGame(false) → OnGameEnded.Broadcast(false)
+  └─ ShowResult(false)（bResultShown 守卫，不会显示第二次）
+  ▼
+屏幕正中红色大字“您失败了！”+ 提示 + 两个按钮
+  ├─ 按 R / 点击“再来一局” → RestartGame() → OpenLevel(当前关卡) → 关卡整体重载，回到初始状态
+  └─ 按 Esc / 点击“退出游戏” → QuitGame → 退出游戏</code></pre>
+<p>和 05 篇的分数链路一样，这里也是<strong>“谁拥有数据谁广播事件”</strong>：对局状态归 GameMode，屏幕显示归 PlayerController，两边只靠一个 <code>OnGameEnded</code> 委托连着，互相不写死调用。</p>
+</section>
+
+<!-- 3 -->
+<section id="sec3">
+<h2>3. 玩家火球：新建一个独立的投射物类</h2>
+
+<h3>3.1 为什么不直接复用木桩的 <code>AMyEnemyProjectile</code>？</h3>
+<p>木桩子弹是为“木桩打玩家”定制的：外观、尺寸、参数都按木桩子弹来，而且它本身并不区分敌我（靠木桩那边的友军保护挡掉自己人）。如果直接拿它改造成玩家的火球，很容易把木桩子弹的行为改坏。新建一个类，木桩子弹和木桩友军保护逻辑一行都不用动，以后想给火球加爆炸、破片也互不影响。</p>
+
+<h3>3.2 头文件：四个组件 + 一个 <code>Launch()</code></h3>
+<pre><code>// MyPlayerFireball.h（节选）
+UCLASS()
+class DEMO_API AMyPlayerFireball : public AActor
+{
+	GENERATED_BODY()
+public:
+	AMyPlayerFireball();
+
+	/** 发射：设置速度、伤害和伤害来源，并做两样保险（忽略发射者 + 4 秒寿命）。 */
+	void Launch(const FVector&amp; Direction, float InSpeed, float InDamage, AActor* InInstigator);
+
+protected:
+	virtual void BeginPlay() override;
+
+	/** 投射物停止时的回调：扣血（若可受伤）并销毁。 */
+	UFUNCTION()
+	void OnProjectileStop(const FHitResult&amp; ImpactResult);
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fireball") USphereComponent* CollisionSphere;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fireball") UStaticMeshComponent* MeshComponent;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fireball") UPointLightComponent* PointLight;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fireball") UProjectileMovementComponent* ProjectileMovement;
+
+private:
+	float Damage;                              // 命中造成的伤害
+	TWeakObjectPtr&lt;AActor&gt; DamageInstigator;  // 发射者（弱引用，不阻止玩家被销毁）
+};</code></pre>
+<p>四个组件各管一行事：<code>CollisionSphere</code> 负责扫掠碰撞并当根组件；<code>MeshComponent</code> 是占位外观；<code>PointLight</code> 让火球在场景里发光；<code>ProjectileMovement</code> 负责匀速直线飞和撞停。</p>
+
+<h3>3.3 构造函数：碰撞只挡 Pawn 和 WorldStatic</h3>
+<pre><code>AMyPlayerFireball::AMyPlayerFireball()
+{
+	PrimaryActorTick.bCanEverTick = false;   // 位移由 ProjectileMovement 自己的 Tick 驱动
+	Damage = 0.0f;
+
+	// 碰撞球当根组件：只挡 Pawn（人形角色）和 WorldStatic（木桩/地形/树/墙）
+	CollisionSphere = CreateDefaultSubobject&lt;USphereComponent&gt;(TEXT("CollisionSphere"));
+	CollisionSphere-&gt;InitSphereRadius(22.0f);
+	CollisionSphere-&gt;SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	CollisionSphere-&gt;SetCollisionObjectType(ECC_WorldDynamic);
+	CollisionSphere-&gt;SetCollisionResponseToAllChannels(ECR_Ignore);
+	CollisionSphere-&gt;SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	CollisionSphere-&gt;SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+	RootComponent = CollisionSphere;
+
+	// 投射物移动组件：和木桩子弹同一套配置，只是速度更快、寿命更短
+	ProjectileMovement = CreateDefaultSubobject&lt;UProjectileMovementComponent&gt;(TEXT("ProjectileMovement"));
+	ProjectileMovement-&gt;UpdatedComponent = CollisionSphere;
+	ProjectileMovement-&gt;Velocity = FVector::ZeroVector;
+	ProjectileMovement-&gt;InitialSpeed = 0.0f;
+	ProjectileMovement-&gt;MaxSpeed = 0.0f;
+	ProjectileMovement-&gt;bInitialVelocityInLocalSpace = false;
+	ProjectileMovement-&gt;ProjectileGravityScale = 0.0f;   // 平飞，无重力
+	ProjectileMovement-&gt;bRotationFollowsVelocity = true;  // 朝向跟随速度方向
+	ProjectileMovement-&gt;bShouldBounce = false;           // 不反弹，撞到就停
+	ProjectileMovement-&gt;bSweepCollision = true;          // 扫掠：高速飞行也不会穿过薄墙
+	// ... MeshComponent / PointLight 见 3.4
+}</code></pre>
+<p class="note">为什么 <code>InitialSpeed</code> 和 <code>MaxSpeed</code> 都写 0？因为火球速度不固定（玩家可以在蓝图里改 <code>FireballSpeed</code>），由 <code>Launch()</code> 直接写 <code>Velocity</code>。<code>MaxSpeed = 0</code> 表示“不限制”，组件不会去改你手动设的速度——和木桩子弹的配置完全一致（04 篇讲过：<code>InitialSpeed</code> 只管出生时用初速度乘方向，这里不用它）。</p>
+
+<h3>3.4 占位外观：引擎球体 + 橙色动态材质 + 点光源</h3>
+<pre><code>MeshComponent = CreateDefaultSubobject&lt;UStaticMeshComponent&gt;(TEXT("Mesh"));
+MeshComponent-&gt;SetupAttachment(CollisionSphere);
+MeshComponent-&gt;SetCollisionEnabled(ECollisionEnabled::NoCollision);  // 纯外观，不参与碰撞
+MeshComponent-&gt;SetCastShadow(false);
+MeshComponent-&gt;SetRelativeScale3D(FVector(0.85f, 0.45f, 0.45f));     // 沿 +X 拉长，像一团向前飞的火
+
+static ConstructorHelpers::FObjectFinder&lt;UStaticMesh&gt; SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+if (SphereMesh.Succeeded()) { MeshComponent-&gt;SetStaticMesh(SphereMesh.Object); }
+
+static ConstructorHelpers::FObjectFinder&lt;UMaterialInterface&gt; FireMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+if (FireMaterial.Succeeded()) { MeshComponent-&gt;SetMaterial(0, FireMaterial.Object); }
+
+PointLight = CreateDefaultSubobject&lt;UPointLightComponent&gt;(TEXT("PointLight"));
+PointLight-&gt;SetupAttachment(CollisionSphere);
+PointLight-&gt;SetIntensity(3500.0f);
+PointLight-&gt;SetAttenuationRadius(450.0f);
+PointLight-&gt;SetLightColor(FLinearColor(1.0f, 0.28f, 0.04f));
+PointLight-&gt;SetCastShadows(false);   // 不投影，省性能</code></pre>
+<p>引擎基础材质的 <code>Color</code> 参数在 <code>BeginPlay</code> 里用动态材质实例改掉，不污染引擎资产本身：</p>
+<pre><code>void AMyPlayerFireball::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (ProjectileMovement)
+	{
+		ProjectileMovement-&gt;OnProjectileStop.AddDynamic(this, &amp;AMyPlayerFireball::OnProjectileStop);
+	}
+
+	// 动态材质实例：只改颜色，不影响引擎基础材质资产本身
+	if (MeshComponent)
+	{
+		if (UMaterialInterface* BaseMaterial = MeshComponent-&gt;GetMaterial(0))
+		{
+			if (UMaterialInstanceDynamic* FireMID = UMaterialInstanceDynamic::Create(BaseMaterial, this))
+			{
+				FireMID-&gt;SetVectorParameterValue(TEXT("Color"), FLinearColor(1.0f, 0.22f, 0.02f));
+				MeshComponent-&gt;SetMaterial(0, FireMID);
+			}
+		}
+	}
+}</code></pre>
+<p class="tip">这只是占位表现。以后有真正的火焰模型、粒子或 Niagara 特效时，新建一个蓝图子类继承 <code>AMyPlayerFireball</code> 换外观，再把角色的 <code>FireballClass</code> 指向那个蓝图即可，逻辑代码不用动。</p>
+
+<h3>3.5 <code>Launch()</code> 与 <code>OnProjectileStop()</code>：只认接口 + 忽略发射者</h3>
+<pre><code>void AMyPlayerFireball::Launch(const FVector&amp; Direction, float InSpeed, float InDamage, AActor* InInstigator)
+{
+	if (ProjectileMovement)
+	{
+		ProjectileMovement-&gt;Velocity = Direction.GetSafeNormal() * InSpeed;
+	}
+
+	Damage = InDamage;
+	DamageInstigator = InInstigator;
+
+	// 出生点在玩家身前，万一擦到玩家胶囊体也不该炸自己：让扫掠忽略发射者
+	if (InInstigator)
+	{
+		CollisionSphere-&gt;IgnoreActorWhenMoving(InInstigator, true);
+	}
+
+	// 保险丝：4 秒没撞到东西就自行销毁（2200cm/s × 4s ≈ 88m 射程上限）
+	SetLifeSpan(4.0f);
+}
+
+void AMyPlayerFireball::OnProjectileStop(const FHitResult&amp; ImpactResult)
+{
+	AActor* HitActor = ImpactResult.GetActor();
+
+	// 只认接口、不认类型；同时排除发射者自己（玩家也实现了 IMyDamageable）
+	if (HitActor &amp;&amp; HitActor != DamageInstigator.Get() &amp;&amp; HitActor-&gt;Implements&lt;UMyDamageable&gt;())
+	{
+		IMyDamageable::Execute_ApplyDamage(HitActor, Damage, DamageInstigator.Get());
+		UE_LOG(LogTemp, Log, TEXT("[Combat] Fireball hit %s for %.1f"), *GetNameSafe(HitActor), Damage);
+	}
+
+	// 无论撞到目标、树还是墙，火球都是一次性的
+	Destroy();
+}</code></pre>
+<p>几个要点：</p>
+<ul>
+  <li><strong>只认 <code>IMyDamageable</code></strong>：和木桩子弹一个思路，不 <code>Cast&lt;AMyDummyTarget&gt;</code>。以后别的会掉血的东西（木桶、可破坏墙、敌人）只要实现接口就能被火球打。</li>
+  <li><strong>伤害发起者必须传玩家</strong>：木桩的 <code>ApplyDamage_Implementation</code> 里有友军保护（<code>Cast&lt;AMyDummyTarget&gt;(DamageInstigator)</code> 就忽略），传玩家才能放行；同时击杀也会正确记在玩家头上。</li>
+  <li><strong>排除自己</strong>：玩家本身也实现了 <code>IMyDamageable</code>，不加 <code>HitActor != DamageInstigator.Get()</code> 这一句，贴着墙放火球可能把自己炸掉血。</li>
+  <li><strong>一次性</strong>：不管撞到的是什么，<code>OnProjectileStop</code> 结尾统一 <code>Destroy()</code>；<code>SetLifeSpan(4 秒)</code> 兜底防止火球飞向天空永远不消失。</li>
+  <li><strong><code>OnProjectileStop</code> 是引擎回调</strong>：必须在 <code>BeginPlay</code> 里 <code>AddDynamic</code> 绑定，且函数带 <code>UFUNCTION()</code>，不要手动调用。</li>
+</ul>
+</section>
+
+<!-- 4 -->
+<section id="sec4">
+<h2>4. 玩家按键：F / 鼠标右键 → CastFireball()</h2>
+
+<h3>4.1 <code>DefaultInput.ini</code>：同一个动作绑两个键</h3>
+<pre><code>; Config/DefaultInput.ini
++ActionMappings=(ActionName="PlayerAttack",bShift=False,bCtrl=False,bAlt=False,bCmd=False,Key=T)
++ActionMappings=(ActionName="PlayerFireball",bShift=False,bCtrl=False,bAlt=False,bCmd=False,Key=F)
++ActionMappings=(ActionName="PlayerFireball",bShift=False,bCtrl=False,bAlt=False,bCmd=False,Key=RightMouseButton)
++ActionMappings=(ActionName="Quit",bShift=False,bCtrl=False,bAlt=False,bCmd=False,Key=Escape)
++ActionMappings=(ActionName="Restart",bShift=False,bCtrl=False,bAlt=False,bCmd=False,Key=R)</code></pre>
+<p>一个 <code>ActionName</code> 可以写多条映射，按 F 和按鼠标右键都会触发同一个 <code>PlayerFireball</code> 动作，C++ 里只需要绑一次：</p>
+<pre><code>// MyBaseCharacter.cpp：SetupPlayerInputComponent
+PlayerInputComponent-&gt;BindAction("PlayerAttack", IE_Pressed, this, &amp;AMyBaseCharacter::Attack);
+PlayerInputComponent-&gt;BindAction("PlayerFireball", IE_Pressed, this, &amp;AMyBaseCharacter::CastFireball);
+
+// MyPlayerController.cpp：SetupInputComponent（会话级输入：退出 + 再来一局）
+InputComponent-&gt;BindAction("Quit", IE_Pressed, this, &amp;AMyPlayerController::OnQuitPressed);
+InputComponent-&gt;BindAction("Restart", IE_Pressed, this, &amp;AMyPlayerController::OnRestartPressed);</code></pre>
+<p><code>Restart</code>（R 键）和 <code>Quit</code> 一样绑在 PlayerController 上而不是角色上：结算后角色被 <code>DisableInput</code> 停掉了，R / Esc 仍要能响应；并且 <code>OnRestartPressed</code> 里用 <code>bResultShown</code> 做门卫，正常游戏中误按 R 不会重开。</p>
+<p class="warn">改完 <code>DefaultInput.ini</code> 后<strong>要重新打开编辑器（或重新启动游戏）</strong>才会读到新映射；已经打开的编辑器不会自动热加载。</p>
+
+<h3>4.2 角色新增的属性和冷却成员</h3>
+<pre><code>// MyBaseCharacter.h（节选）
+UFUNCTION(BlueprintCallable, Category = "Combat")
+void CastFireball();
+
+/** 火球伤害：木桩 50 血，默认两发打掉 */
+UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Fireball", meta = (ClampMin = "0.0"))
+float FireballDamage;
+/** 火球速度 cm/s */
+UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Fireball", meta = (ClampMin = "50.0"))
+float FireballSpeed;
+/** 火球冷却（秒） */
+UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Fireball", meta = (ClampMin = "0.0"))
+float FireballCooldown;
+/** 火球类；默认 AMyPlayerFireball，可在蓝图子类里换成带特效的子类 */
+UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Fireball")
+TSubclassOf&lt;AMyPlayerFireball&gt; FireballClass;
+
+// private:
+FTimerHandle FireballCooldownTimerHandle;   // 冷却定时器
+bool bFireballReady;                        // false 时 CastFireball 直接返回
+void ResetFireballCooldown();               // 冷却结束把 bFireballReady 置回 true</code></pre>
+<p>构造函数里的默认值：</p>
+<pre><code>FireballDamage = 25.0f;
+FireballSpeed = 2200.0f;
+FireballCooldown = 0.5f;
+FireballClass = AMyPlayerFireball::StaticClass();
+bFireballReady = true;</code></pre>
+
+<h3>4.3 <code>CastFireball()</code>：检查 → 生成 → 发射 → 冷却</h3>
+<pre><code>void AMyBaseCharacter::CastFireball()
+{
+	if (!bFireballReady || !FireballClass)
+	{
+		return;
+	}
+
+	// 死了就别放火球了（和 Attack 一样）
+	if (HealthComponent &amp;&amp; HealthComponent-&gt;IsDead())
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	const FVector Forward = GetActorForwardVector();
+	// 出生点在角色中心前方 90cm：在胶囊体（半径约 34~42cm）外面，不炸自己
+	const FVector SpawnLocation = GetActorLocation() + Forward * 90.0f;
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.Owner = this;
+	SpawnParams.Instigator = this;
+	// 贴着树/墙放火球时也不该因为出生点重叠而生成失败
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	AMyPlayerFireball* Fireball = World-&gt;SpawnActor&lt;AMyPlayerFireball&gt;(FireballClass, SpawnLocation, Forward.Rotation(), SpawnParams);
+	if (!Fireball)
+	{
+		return;
+	}
+
+	Fireball-&gt;Launch(Forward, FireballSpeed, FireballDamage, this);
+
+	bFireballReady = false;
+	GetWorldTimerManager().SetTimer(FireballCooldownTimerHandle, this, &amp;AMyBaseCharacter::ResetFireballCooldown, FMath::Max(FireballCooldown, 0.01f), false);
+
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Player cast Fireball (damage=%.1f, speed=%.0f)"), FireballDamage, FireballSpeed);
+}
+
+// 火球冷却结束：重新允许发射
+void AMyBaseCharacter::ResetFireballCooldown()
+{
+	bFireballReady = true;
+}</code></pre>
+<ul>
+  <li><strong>方向用 <code>GetActorForwardVector()</code>，不是相机朝向</strong>：角色朝向只跟 Yaw 走，火球保证水平飞行，不会因为镜头稍微低头就一头扎进地面。准星大致指向哪边，就把角色转向哪边。</li>
+  <li><strong>出生点 90cm</strong>：胶囊体半径约 34~42cm，90cm 足够生在身外；加上 <code>Launch()</code> 里的 <code>IgnoreActorWhenMoving</code> 和命中判断，双重保证不伤自己。</li>
+  <li><strong>每发单独计时</strong>：<code>SetTimer</code> 用 <code>false</code>（只触发一次），冷却结束回调里把 <code>bFireballReady</code> 置回 true；<code>FMath::Max(FireballCooldown, 0.01f)</code> 防止有人在蓝图里把冷却改成 0 导致定时器异常。</li>
+  <li><strong>头文件只需前置声明，<code>.cpp</code> 里要完整包含</strong>：<code>MyBaseCharacter.h</code> 写 <code>class AMyPlayerFireball;</code> 就能声明 <code>TSubclassOf&lt;AMyPlayerFireball&gt;</code>；<code>MyBaseCharacter.cpp</code> 里必须 <code>#include "MyPlayerFireball.h"</code>，因为 <code>CastFireball()</code> 要访问 <code>AMyPlayerFireball::StaticClass()</code> 并调用 <code>Launch()</code>。</li>
+</ul>
+<p class="note">如果火球打中木桩，日志顺序和 05 篇近战一致：<code>[Health] MyDummyTarget_0 took 25.0 damage from ... -&gt; 25.0/50.0</code> → <code>[Combat] Fireball hit MyDummyTarget_0 for 25.0</code>；第二发血量到 0 → 木桩销毁 → <code>Dummy killed by ..., score +10</code> → <code>Score = 10</code> → 分数 UI 更新。</p>
+</section>
+
+<!-- 5 -->
+<section id="sec5">
+<h2>5. 胜负结算（一）：GameMode 管对局状态</h2>
+<p>05 篇的 GameMode 已经在 <code>HandleDummyDeath</code> 里加分了，我们只需要在同一个地方顺便数“还剩几个木桩”，并给它加一个“本局是否结束”的状态。</p>
+
+<h3>5.1 头文件：新事件 + 新接口 + 两个状态</h3>
+<pre><code>// demoGameModeBase.h（节选）
+/** 对局结束广播：bVictory 为 true 表示玩家胜利（木桩全灭），false 表示玩家失败（玩家死亡）。 */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FMyGameEndedEvent, bool, bVictory);
+
+public:
+	/** 对局结束事件（胜/负都会广播，且只广播一次）。PlayerController 订阅后显示结算文字。 */
+	UPROPERTY(BlueprintAssignable, Category = "Game")
+	FMyGameEndedEvent OnGameEnded;
+
+	/** 玩家死亡时由 AMyPlayerController::OnDeath 调用：结束对局并广播失败。 */
+	UFUNCTION(BlueprintCallable, Category = "Game")
+	void NotifyPlayerDefeated();
+
+private:
+	void EndGame(bool bVictory);
+
+	int32 RemainingDummies;   // 还没被击杀的木桩数量
+	bool bGameEnded;          // 对局是否已结束（保证 OnGameEnded 只广播一次）</code></pre>
+<pre><code>// 构造函数
+ScorePerKill = 10;
+Score = 0;
+RemainingDummies = 0;
+bGameEnded = false;</code></pre>
+<p>在 <code>SpawnDummyTargets()</code> 里，<code>RemainingDummies</code> 清零后按实际生成成功的木桩数量自增（正常是 3 个），并把日志也改成打印这个数量，方便冒烟测试确认：</p>
+<pre><code>// SpawnDummyTargets()
+RemainingDummies = 0;
+for (const FVector2D&amp; Offset : DummyOffsets)
+{
+	// ... SpawnActor ...
+	if (Dummy)
+	{
+		++RemainingDummies;
+		if (UMyHealthComponent* DummyHealth = Dummy-&gt;GetHealthComponent())
+		{
+			DummyHealth-&gt;OnDeath.AddUniqueDynamic(this, &amp;AdemoGameModeBase::HandleDummyDeath);
+		}
+	}
+}
+UE_LOG(LogTemp, Log, TEXT("[Combat] Spawned %d dummy targets around player"), RemainingDummies);</code></pre>
+
+<h3>5.2 木桩死亡回调：减计数，到 0 就胜利</h3>
+<pre><code>void AdemoGameModeBase::HandleDummyDeath(AActor* Killer)
+{
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Dummy killed by %s, score +%d"), *GetNameSafe(Killer), ScorePerKill);
+	AddScore(ScorePerKill);
+
+	// 对局已结束（例如玩家先死）时只记分，不再触发胜利
+	if (bGameEnded)
+	{
+		return;
+	}
+
+	if (RemainingDummies &gt; 0)
+	{
+		--RemainingDummies;
+	}
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Remaining dummies: %d"), RemainingDummies);
+
+	if (RemainingDummies == 0)
+	{
+		EndGame(true);
+	}
+}</code></pre>
+
+<h3>5.3 失败与收口：<code>NotifyPlayerDefeated()</code> 和 <code>EndGame()</code></h3>
+<pre><code>void AdemoGameModeBase::NotifyPlayerDefeated()
+{
+	EndGame(false);
+}
+
+/** 结束对局：先置 bGameEnded 防止重入，再广播 OnGameEnded；胜负逻辑都收口在这里。 */
+void AdemoGameModeBase::EndGame(bool bVictory)
+{
+	if (bGameEnded)
+	{
+		return;
+	}
+
+	bGameEnded = true;
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Game ended: %s"), bVictory ? TEXT("Victory") : TEXT("Defeat"));
+	OnGameEnded.Broadcast(bVictory);
+}</code></pre>
+<p>为什么需要 <code>bGameEnded</code>？两个原因：</p>
+<ul>
+  <li><strong>防重入</strong>：木桩的 <code>OnDeath</code> 虽然只广播一次（01 篇组件保证），但“玩家死了之后残留的流弹又把最后一个木桩打死”这种情况完全可能发生；没有 <code>bGameEnded</code>，就会出现 <code>Game ended: Defeat</code> 之后又 <code>Game ended: Victory</code>。</li>
+  <li><strong>只广播一次</strong>：广播后 <code>OnGameEnded</code> 的所有订阅者只会被调用一次，订阅方不用自己猜“这局结没结束”。</li>
+</ul>
+
+<h3>5.4 玩家死亡：把 <code>QuitGame</code> 换成“通知 GameMode 失败”</h3>
+<p>05 篇之前 <code>AMyPlayerController::OnDeath</code> 是直接 <code>QuitGame</code> 退出的。现在改成先通知 GameMode，再兜底显示失败：</p>
+<pre><code>void AMyPlayerController::OnDeath(AActor* Killer)
+{
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Player killed by %s"), *GetNameSafe(Killer));
+
+	// GameMode 负责维护整局胜负状态；没有 GameMode 时直接显示失败，保证提示不丢
+	if (UWorld* World = GetWorld())
+	{
+		if (AdemoGameModeBase* GameMode = World-&gt;GetAuthGameMode&lt;AdemoGameModeBase&gt;())
+		{
+			GameMode-&gt;NotifyPlayerDefeated();
+		}
+	}
+	// 幂等：如果 GameMode 已经同步广播 OnGameEnded(false)，bResultShown 会让这里直接返回
+	ShowResult(false);
+}</code></pre>
+<p>注意 <code>NotifyPlayerDefeated()</code> 会<strong>同步</strong>触发 <code>OnGameEnded(false)</code> → <code>OnGameEnded</code> → <code>ShowResult(false)</code>；等执行回到 <code>OnDeath</code> 再调一次 <code>ShowResult(false)</code> 时，会被 <code>bResultShown</code> 挡掉。所以“通知 GameMode”和“兜底调用”两句写在一起也不会弹两次。</p>
+<p class="warn">不要从 <code>OnDeath</code> 里直接调用 <code>EndGame(false)</code>——它是 <code>private</code>。对外只暴露语义明确的 <code>NotifyPlayerDefeated()</code>，以后要加“平局”“投降”也走各自的入口，统一收口到 <code>EndGame</code>。</p>
+</section>
+
+<!-- 6 -->
+<section id="sec6">
+<h2>6. 胜负结算（二）：PlayerController 显示提示</h2>
+
+<h3>6.1 订阅 <code>OnGameEnded</code></h3>
+<pre><code>// MyPlayerController.cpp：BeginPlay 里拿到 GameMode 之后
+if (AdemoGameModeBase* GameMode = GetWorld()-&gt;GetAuthGameMode&lt;AdemoGameModeBase&gt;())
+{
+	GameMode-&gt;OnScoreChanged.AddUniqueDynamic(this, &amp;AMyPlayerController::OnScoreChanged);
+	GameMode-&gt;OnGameEnded.AddUniqueDynamic(this, &amp;AMyPlayerController::OnGameEnded);
+	UI-&gt;SetScore(GameMode-&gt;GetScore());
+}</code></pre>
+<pre><code>// MyPlayerController.h
+UFUNCTION()
+void OnGameEnded(bool bVictory);   // 参数必须和 FMyGameEndedEvent 完全一致
+
+UFUNCTION(BlueprintCallable, Category = "Game")
+void RestartGame();                // 再来一局：重新加载当前关卡（R 键和“再来一局”按钮都调用它）
+
+bool bResultShown;                 // 是否已经显示过结算（胜/负只显示一次）
+TSharedPtr&lt;SWidget&gt; ResultWidget;   // Slate 控件，EndPlay 时从视口移除
+
+void ShowResult(bool bVictory);
+void AddResultWidget(const FText&amp; ResultText, const FLinearColor&amp; ResultColor);
+FReply HandleRestartClicked();     // Slate 按钮“再来一局”
+FReply HandleQuitClicked();        // Slate 按钮“退出游戏”</code></pre>
+<p>和 02 篇订阅血量、05 篇订阅分数同一个规矩：回调必须是 <code>UFUNCTION()</code>，参数和动态多播委托声明一一对应：<code>DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FMyGameEndedEvent, bool, bVictory)</code> → <code>void OnGameEnded(bool bVictory)</code>。</p>
+
+<h3>6.2 <code>ShowResult()</code>：防重复 + 禁用角色输入 + 显示鼠标指针</h3>
+<pre><code>void AMyPlayerController::OnGameEnded(bool bVictory)
+{
+	ShowResult(bVictory);
+}
+
+/**
+ * 显示胜负结果：先置 bResultShown 防重复，再禁用角色输入（WASD/T/F 不再响应，
+ * 本控制器上的 R 再来一局 / Esc 退出仍然有效），显示鼠标指针并切到 GameAndUI 以便点击按钮，
+ * 最后创建并加入 Slate 结算控件。
+ * 提示文本用 Unicode 转义写死，避免源文件编码影响中文显示：
+ *   \u60A8\u80DC\u4E86\uFF01         = 您胜了！
+ *   \u60A8\u5931\u8D25\u4E86\uFF01    = 您失败了！
+ */
+void AMyPlayerController::ShowResult(bool bVictory)
+{
+	if (bResultShown)
+	{
+		return;
+	}
+	bResultShown = true;
+
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Result shown: %s"), bVictory ? TEXT("Victory") : TEXT("Defeat"));
+
+	// 结算后禁止角色继续移动/攻击/放火球；PlayerController 的 Quit / Restart 输入不受影响
+	if (AMyBaseCharacter* MyChar = GetMyBaseCharacter())
+	{
+		MyChar-&gt;DisableInput(this);
+	}
+
+	const FText ResultText = FText::FromString(bVictory
+		? TEXT("\u60A8\u80DC\u4E86\uFF01")
+		: TEXT("\u60A8\u5931\u8D25\u4E86\uFF01"));
+	const FLinearColor ResultColor = bVictory
+		? FLinearColor(1.0f, 0.82f, 0.15f, 1.0f)   // 胜利：金色
+		: FLinearColor(1.0f, 0.25f, 0.2f, 1.0f);   // 失败：红色
+
+	AddResultWidget(ResultText, ResultColor);
+
+	// 显示鼠标指针并切到 GameAndUI：结算画面可以点击“再来一局 / 退出游戏”按钮，
+	// 不设焦点控件，未处理的键盘输入（R / Esc）仍然走 PlayerController 的输入绑定。
+	bShowMouseCursor = true;
+	FInputModeGameAndUI InputMode;
+	InputMode.SetHideCursorDuringCapture(false);
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	SetInputMode(InputMode);
+}</code></pre>
+<p>几个容易疑惑的点：</p>
+<ul>
+  <li><strong>为什么 <code>DisableInput(this)</code> 传的是 <code>this</code>（PlayerController）？</strong><code>AActor::DisableInput(PlayerController*)</code> 的语义是“禁止这个玩家控制器向本 Actor 输入”。角色输入被停掉后 WASD/T/F 失效；而 <code>Quit</code>、<code>Restart</code> 动作是绑在 <code>AMyPlayerController::SetupInputComponent</code> 上的，属于控制器自己的输入，不受影响——所以“结算后 R 能重开、Esc 能退出”。</li>
+  <li><strong>为什么要切 <code>FInputModeGameAndUI</code> + <code>bShowMouseCursor = true</code>？</strong>平时游戏是 GameOnly + 鼠标捕获/隐藏，鼠标指针不显示也没法点 Slate 按钮。结算后切到 GameAndUI 并显示指针，鼠标可以点“再来一局 / 退出游戏”；不调用 <code>SetWidgetToFocus</code>，所以不会把 R / Esc 这些按键抢给某个控件，键位绑定照常触发。</li>
+  <li><strong>为什么用 Unicode 转义而不是直接写中文？</strong>源文件若是 UTF-8 无 BOM 或用了别的编码，MSVC 可能把 <code>TEXT("您胜了！")</code> 读成乱码；写成 <code>\u60A8\u80DC\u4E86\uFF01</code> 后，源文件是纯 ASCII，任何编码下编译结果都一样。想检查转义对不对，对照注释即可。</li>
+  <li><strong>为什么还要 <code>bResultShown</code>，GameMode 不是已经保证 <code>bGameEnded</code> 了吗？</strong>GameMode 保证事件只发一次；<code>bResultShown</code> 是界面层自己的保险，防止 <code>OnDeath</code> 里的兜底 <code>ShowResult(false)</code> 或以后新增的调用路径把提示叠两层。</li>
+</ul>
+
+<h3>6.3 <code>AddResultWidget()</code>：用 Slate 在屏幕正中画大字 + 按钮</h3>
+<pre><code>void AMyPlayerController::AddResultWidget(const FText&amp; ResultText, const FLinearColor&amp; ResultColor)
+{
+	if (!GEngine || !GEngine-&gt;GameViewport)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Combat] GameViewport unavailable; result widget not added"));
+		return;
+	}
+
+	// 防御：理论上只显示一次，这里仍先移除旧控件，避免重复叠层
+	if (ResultWidget.IsValid())
+	{
+		GEngine-&gt;GameViewport-&gt;RemoveViewportWidgetContent(ResultWidget.ToSharedRef());
+		ResultWidget.Reset();
+	}
+
+	// Slate 默认 Roboto 字体不含中文字形，必须指定引擎自带的中文字体
+	const FSlateFontInfo TitleFont(FPaths::EngineContentDir() / TEXT("Slate/Fonts/DroidSansFallback.ttf"), 72);
+	const FSlateFontInfo HintFont(FPaths::EngineContentDir() / TEXT("Slate/Fonts/DroidSansFallback.ttf"), 24);
+	const FSlateFontInfo ButtonFont(FPaths::EngineContentDir() / TEXT("Slate/Fonts/DroidSansFallback.ttf"), 26);
+
+	TSharedRef&lt;SWidget&gt; Widget = SNew(SOverlay)
+		+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Fill)
+		[
+			SNew(SImage)
+			.Image(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.ColorAndOpacity(FSlateColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.35f)))   // 半透明黑遮罩
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)            // 正中央
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+			[
+				SNew(STextBlock)
+				.Text(ResultText)
+				.Font(TitleFont)
+				.ColorAndOpacity(FSlateColor(ResultColor))
+				.ShadowOffset(FVector2D(4.0f, 4.0f))
+				.ShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.85f))
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 18.0f, 0.0f, 0.0f)
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(TEXT("\u6309 R \u518D\u6765\u4E00\u5C40 \uFF5C \u6309 Esc \u9000\u51FA\u6E38\u620F")))   // 按 R 再来一局 ｜ 按 Esc 退出游戏
+				.Font(HintFont)
+				.ColorAndOpacity(FSlateColor(FLinearColor(1.0f, 1.0f, 1.0f, 0.85f)))
+				.ShadowOffset(FVector2D(2.0f, 2.0f))
+				.ShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.8f))
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.0f, 26.0f, 0.0f, 0.0f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 14.0f, 0.0f)
+				[
+					SNew(SButton)
+					.ContentPadding(FMargin(28.0f, 10.0f))
+					.OnClicked(FOnClicked::CreateUObject(this, &amp;AMyPlayerController::HandleRestartClicked))
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(TEXT("\u518D\u6765\u4E00\u5C40")))   // 再来一局
+						.Font(ButtonFont)
+						.ColorAndOpacity(FSlateColor(FLinearColor::White))
+						.ShadowOffset(FVector2D(2.0f, 2.0f))
+						.ShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.8f))
+					]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(14.0f, 0.0f, 0.0f, 0.0f)
+				[
+					SNew(SButton)
+					.ContentPadding(FMargin(28.0f, 10.0f))
+					.OnClicked(FOnClicked::CreateUObject(this, &amp;AMyPlayerController::HandleQuitClicked))
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(TEXT("\u9000\u51FA\u6E38\u620F")))   // 退出游戏
+						.Font(ButtonFont)
+						.ColorAndOpacity(FSlateColor(FLinearColor::White))
+						.ShadowOffset(FVector2D(2.0f, 2.0f))
+						.ShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.8f))
+					]
+				]
+			]
+		];
+
+	ResultWidget = Widget;
+	GEngine-&gt;GameViewport-&gt;AddViewportWidgetContent(Widget, 100);   // 100 = 最上层
+}</code></pre>
+<p>结构拆开看就四层：</p>
+<table>
+  <tr><th>控件</th><th>作用</th><th>关键参数</th></tr>
+  <tr><td><code>SOverlay</code></td><td>把子控件叠在一起、铺满整个视口</td><td>第一个槽铺遮罩，第二个槽放居中内容</td></tr>
+  <tr><td><code>SImage</code>（第一槽）</td><td>全屏半透明黑遮罩，让大字更清楚</td><td><code>WhiteBrush</code> + 黑色 alpha 0.35</td></tr>
+  <tr><td><code>SVerticalBox</code> + 两个 <code>STextBlock</code>（第二槽）</td><td>居中：上面 72 号金色/红色大字，下面 24 号白色“按 R 再来一局 ｜ 按 Esc 退出游戏”</td><td><code>HAlign_Center</code> / <code>VAlign_Center</code>、<code>DroidSansFallback.ttf</code></td></tr>
+  <tr><td><code>SHorizontalBox</code> + 两个 <code>SButton</code>（第三槽）</td><td>并排两个按钮：“再来一局”和“退出游戏”，中文字体 26 号，<code>ContentPadding(28,10)</code> 撑大点击区域</td><td><code>OnClicked(FOnClicked::CreateUObject(...))</code>，默认用引擎 <code>Button</code> 样式的 <code>FButtonStyle</code></td></tr>
+</table>
+<p>最后 <code>AddViewportWidgetContent(Widget, 100)</code> 把整棵树加到 <code>GEngine-&gt;GameViewport</code> 上，ZOrder 100 保证它盖在 <code>bp_ui</code> 的血条、分数之上。<strong>它显示在游戏画面正中央，不属于 <code>bp_ui</code> 画布。</strong></p>
+
+<h3>6.4 再来一局：R 键 + 按钮 + <code>OpenLevel</code> 重载当前关卡</h3>
+<p>“重开一局”没有去手动重置每个变量（分数、木桩、玩家血量、输入禁用、UI 控件、定时器……漏一个就是 bug），而是<strong>直接重新加载当前关卡</strong>：World 被销毁重建，GameMode、PlayerController、Pawn、3 个木桩、分数和 Slate 控件全部回到第一次进入关卡的状态，天然干净。重载后 GameMode 会在关卡里的 <code>PlayerStart</code> 处重新生成默认 Pawn <code>BP_MyBaseCharacter</code> 并附身（详见下面 6.5）。</p>
+<pre><code>// MyPlayerController.cpp
+void AMyPlayerController::OnRestartPressed()
+{
+	// 只在结算画面允许重开，避免游戏中误按 R 直接清空进度
+	if (bResultShown)
+	{
+		RestartGame();
+	}
+}
+
+FReply AMyPlayerController::HandleRestartClicked()
+{
+	RestartGame();
+	return FReply::Handled();
+}
+
+FReply AMyPlayerController::HandleQuitClicked()
+{
+	OnQuitPressed();           // 和 Esc 走同一条退出流程
+	return FReply::Handled();
+}
+
+void AMyPlayerController::RestartGame()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	// bRemovePrefixString = true：去掉 PIE 前缀（如 UEDPIE_0_），拿到真实关卡名
+	const FString CurrentLevelName = UGameplayStatics::GetCurrentLevelName(this, true);
+	if (CurrentLevelName.IsEmpty())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Combat] Restart failed: empty level name"));
+		return;
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Restarting level %s"), *CurrentLevelName);
+	UGameplayStatics::OpenLevel(this, FName(*CurrentLevelName));
+}</code></pre>
+<p>几个关键点：</p>
+<ul>
+  <li><strong>R 键和按钮最终都走 <code>RestartGame()</code></strong>：一个入口，行为完全一致；<code>OnRestartPressed</code> 里的 <code>bResultShown</code> 门卫保证对局进行中按 R 不会重开。</li>
+  <li><strong><code>GetCurrentLevelName(this, true)</code> 第二个参数传 <code>true</code></strong>：PIE 下关卡名会带 <code>UEDPIE_0_</code> 前缀，去掉前缀才是 <code>OpenLevel</code> 认识的真实包名；编辑器里 <code>-game</code> 跑出来通常是 <code>NewMap</code>。</li>
+  <li><strong><code>OpenLevel</code> 之后不要再碰本控制器的成员</strong>：调用会请求切换到新 World，旧 World 即将销毁；所以 <code>HandleRestartClicked</code> 紧接着就返回 <code>FReply::Handled()</code>，不做别的。</li>
+  <li><strong>鼠标指针</strong>：<code>ShowResult</code> 里设置了 <code>bShowMouseCursor = true</code> + <code>SetInputMode(FInputModeGameAndUI)</code>，否则平时鼠标被捕获/隐藏，按钮根本点不到；不指定焦点控件，R / Esc 仍走 PlayerController 的输入绑定。关卡重载后 PlayerController 重新生成，默认的 GameOnly + 隐藏鼠标自动恢复。</li>
+  <li><strong>用到的头文件</strong>：<code>Kismet/GameplayStatics.h</code>（<code>OpenLevel</code> / <code>GetCurrentLevelName</code>）、<code>Input/Reply.h</code>（<code>FReply</code>）、<code>Widgets/Input/SButton.h</code>（<code>SButton</code>）。</li>
+</ul>
+
+<h3>6.5 玩家从出生点出生：<code>DefaultPawnClass</code> + 关卡里的 <code>PlayerStart</code></h3>
+<p>之前玩家角色是直接手动摆在关卡里的 <code>BP_MyBaseCharacter</code>（蓝图里勾了 <code>AutoPossess Player0</code>）。现在改成 UE 的标准出生流程：</p>
+<ol>
+  <li><strong>关卡里放一个 <code>PlayerStart</code>（出生点）</strong>：<code>NewMap</code> 里的 <code>Player Start</code> 位于 <code>(0, 0, 112)</code>，朝向 +X；以后想换出生位置或朝向，直接拖动 / 旋转这个出生点即可，不用改代码。</li>
+  <li><strong>GameMode 指定默认 Pawn 类</strong>：<code>DefaultPawnClass</code> 指向蓝图 <code>BP_MyBaseCharacter</code>，引擎登录玩家时会自动在 <code>PlayerStart</code> 处生成它并交给 <code>AMyPlayerController</code> 附身。</li>
+  <li><strong>删掉关卡里手动摆放的角色实例</strong>：否则它的 <code>AutoPossess Player0</code> 会和 GameMode 生成的默认 Pawn 同时抢玩家控制器，导致出现两个角色或出生位置不对。</li>
+</ol>
+<pre><code>// demoGameModeBase.cpp：构造函数
+#include "MyBaseCharacter.h"
+#include "UObject/ConstructorHelpers.h"
+
+AdemoGameModeBase::AdemoGameModeBase()
+{
+	PlayerControllerClass = AMyPlayerController::StaticClass();
+
+	// 玩家角色由 GameMode 在关卡的 PlayerStart（出生点）处生成：
+	// 默认 Pawn 类优先用蓝图 BP_MyBaseCharacter（带模型/动画/相机等配置），
+	// 找不到蓝图资产时退回 C++ 基类 AMyBaseCharacter，保证 PIE/打包仍能出生。
+	static ConstructorHelpers::FClassFinder&lt;APawn&gt; PlayerPawnBPClass(TEXT("/Game/Character/BP_MyBaseCharacter"));
+	if (PlayerPawnBPClass.Class != nullptr)
+	{
+		DefaultPawnClass = PlayerPawnBPClass.Class;
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Combat] BP_MyBaseCharacter not found; fallback to AMyBaseCharacter"));
+		DefaultPawnClass = AMyBaseCharacter::StaticClass();
+	}
+
+	ScorePerKill = 10;
+	Score = 0;
+	RemainingDummies = 0;
+	bGameEnded = false;
+}</code></pre>
+<ul>
+  <li><strong>为什么用 <code>ConstructorHelpers::FClassFinder</code>？</strong>它只能在构造函数（生成类默认对象 CDO）里用来加载资产类；路径写 <code>/Game/Character/BP_MyBaseCharacter</code>（不带 <code>_C</code>），它会自动找到蓝图生成类 <code>BP_MyBaseCharacter_C</code>。加载失败时 <code>Class</code> 为空，回退到 C++ 基类 <code>AMyBaseCharacter</code>，不会出现“没有角色可控制”的黑屏。</li>
+  <li><strong>出生时机</strong>：引擎登录玩家（<code>RestartPlayer</code> → <code>FindPlayerStart</code> → <code>SpawnDefaultPawnFor</code>）就在关卡 <code>PlayerStart</code> 的变换处生成默认 Pawn 并附身，早于 GameMode 的 <code>BeginPlay</code>；所以 <code>SpawnDummyTargets()</code> 里的 <code>GetPlayerPawn(0)</code> 直接就能拿到新生成的角色，木桩依旧以玩家位置为中心按偏移生成。</li>
+  <li><strong>和“再来一局”的关系</strong>：<code>OpenLevel</code> 重载关卡后同样走这套出生流程，所以每次重开玩家都会回到 <code>PlayerStart</code>，满血、0 分，木桩重新围着他生成。</li>
+</ul>
+<pre><code>; 无头冒烟实测（临时 -AutoSpawnSmoke 开关，测完已删）
+[Combat] Spawned 3 dummy targets around player
+[AutoTest] spawn pass=1 pawn=BP_MyBaseCharacter_C_0 class=BP_MyBaseCharacter_C loc=(0.0,0.0,110.1) playerstarts=1 startLoc=(0.0,0.0,112.0) score=0 remaining=3
+[Combat] Restarting level NewMap
+[Combat] Spawned 3 dummy targets around player
+[AutoTest] spawn pass=2 pawn=BP_MyBaseCharacter_C_0 class=BP_MyBaseCharacter_C loc=(0.0,0.0,110.1) playerstarts=1 startLoc=(0.0,0.0,112.0) score=0 remaining=3</code></pre>
+<p>日志含义：玩家 Pawn 是 <code>BP_MyBaseCharacter_C_0</code>（不是手动摆放的 <code>MyMyBaseCharacter</code>），出生在 <code>PlayerStart (0,0,112)</code> 处（落地稳定后 Z≈110.1），重载关卡后再次出生在同一位置。</p>
+
+<h3>6.6 收尾：<code>EndPlay</code> 移除控件 + <code>Build.cs</code> 加依赖</h3>
+<pre><code>void AMyPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (ResultWidget.IsValid() &amp;&amp; GEngine &amp;&amp; GEngine-&gt;GameViewport)
+	{
+		GEngine-&gt;GameViewport-&gt;RemoveViewportWidgetContent(ResultWidget.ToSharedRef());
+	}
+	ResultWidget.Reset();
+
+	Super::EndPlay(EndPlayReason);
+}</code></pre>
+<p>Slate 控件是 <code>TSharedPtr</code> 管理的，不归垃圾回收管；关卡结束/切图时主动从视口移除，避免留下悬空控件。用到的 Slate 头文件：</p>
+<pre><code>#include "Kismet/GameplayStatics.h"        // OpenLevel / GetCurrentLevelName（再来一局）
+#include "Engine/Engine.h"                 // GEngine
+#include "Engine/GameViewportClient.h"     // AddViewportWidgetContent / RemoveViewportWidgetContent
+#include "Misc/Paths.h"                    // FPaths::EngineContentDir
+#include "Styling/CoreStyle.h"             // FCoreStyle::Get().GetBrush("WhiteBrush")
+#include "Input/Reply.h"                   // FReply（按钮点击回调返回值）
+#include "Widgets/SOverlay.h"              // SOverlay
+#include "Widgets/SBoxPanel.h"             // SVerticalBox / SHorizontalBox
+#include "Widgets/Text/STextBlock.h"       // STextBlock
+#include "Widgets/Images/SImage.h"         // SImage
+#include "Widgets/Input/SButton.h"         // SButton（再来一局 / 退出游戏按钮）</code></pre>
+<p><code>Source/demo/demo.Build.cs</code> 里加上 Slate 模块依赖（否则链接时会报找不到 <code>SOverlay</code>/<code>STextBlock</code> 的符号）：</p>
+<pre><code>PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });</code></pre>
+<p class="note">为什么不直接用 <code>bp_ui</code> 加一个结算文字控件？因为 <code>bp_ui</code> 是二进制蓝图资产，C++ 里想改它的控件结构只能靠新建 UFUNCTION 去操作已有控件，没法凭空“加一个”；而 Slate 纯代码就能画，不碰 uasset，也不依赖蓝图编译。两种方式都行：如果更希望统一在 UMG 里管理界面，可以做一个小练习把它迁进去。</p>
+</section>
+
+<!-- 7 -->
+<section id="sec7">
+<h2>7. 完整流程串一遍</h2>
+
+<h3>7.1 胜利：站在出生点用火球打掉 3 个木桩</h3>
+<ol>
+  <li><strong>开局</strong>：GameMode 在关卡的 <code>PlayerStart</code>（出生点）处生成默认 Pawn <code>BP_MyBaseCharacter</code> 并附身，随后在玩家周围生成 3 个木桩，<code>RemainingDummies = 3</code>、<code>Score = 0</code>、<code>bGameEnded = false</code>；PlayerController 订阅 <code>OnScoreChanged</code> 和 <code>OnGameEnded</code>。</li>
+  <li><strong>对准木桩，按 F（或鼠标右键）</strong>：<code>CastFireball()</code> 在身前 90cm 生成火球并 <code>Launch</code>，<code>bFireballReady = false</code>，0.5 秒后 <code>ResetFireballCooldown()</code> 恢复。</li>
+  <li><strong>0.5 秒内再按不响应</strong>；0.5 秒后按第二下，第二颗火球飞出。第一发命中后日志：<code>[Health] MyDummyTarget_0 took 25.0 damage from ... -&gt; 25.0/50.0</code> → <code>[Combat] Fireball hit MyDummyTarget_0 for 25.0</code>。</li>
+  <li><strong>第二发命中</strong>：血量 <code>0.0/50.0</code> → 木桩销毁 → <code>Dummy killed by ..., score +10</code> → <code>Score = 10</code> → <code>Remaining dummies: 2</code>。</li>
+  <li><strong>同样打掉剩下两个木桩</strong>：<code>Remaining dummies: 1</code> → <code>0</code> → <code>EndGame(true)</code> → <code>Game ended: Victory</code> → <code>Result shown: Victory</code>；屏幕正中金色 <strong>您胜了！</strong>，下方出现“再来一局 / 退出游戏”按钮，鼠标指针显示出来，角色操作被锁。</li>
+  <li><strong>按 R 或点“再来一局”</strong>：日志 <code>[Combat] Restarting level NewMap</code> → 关卡重新加载 → 血条回到 100%、分数回到 0、3 个木桩重新生成（<code>Spawned 3 dummy targets around player</code>）、鼠标重新隐藏、WASD/T/F 恢复，可以再打一局。</li>
+</ol>
+<div class="warn"><p><strong>实测小细节</strong>：胜利瞬间，刚死掉的木桩之前打出的子弹可能还在空中（发射者已销毁，<code>GetNameSafe</code> 显示为 <code>None</code>），仍可能打中玩家扣 10 血（日志 <code>took 10.0 damage from None</code>）。玩家满血 100 时不会因此输掉；如果想让结算画面绝对干净，可以在回合结束时遍历删除场景里的敌弹，或让敌弹命中前检查 <code>GameMode-&gt;IsGameEnded()</code>。</p></div>
+
+<h3>7.2 失败：站着不动被木桩打死</h3>
+<ol>
+  <li>进入关卡后什么都不做，两个近处木桩约每 3 秒各打 10 血，约 12 秒左右血量归零。</li>
+  <li>日志：<code>[Health] MyMyBaseCharacter_2 took 10.0 damage from MyDummyTarget_0 -&gt; 0.0/100.0</code> → <code>[Combat] Player killed by MyDummyTarget_0</code> → <code>[Combat] Game ended: Defeat</code> → <code>[Combat] Result shown: Defeat</code>。</li>
+  <li>屏幕正中红色 <strong>您失败了！</strong>，下方提示“按 R 再来一局 ｜ 按 Esc 退出游戏”和两个按钮；这次<strong>不会自动退出</strong>。</li>
+  <li>如果玩家在死前已经打死过木桩，分数照常保留（例如打死 1 个后死亡，画面停在“您失败了！”，最终分数为 10；这局不会再判胜利，因为 <code>bGameEnded</code> 已经为 true）。</li>
+  <li>失败画面同样可以按 R / 点“再来一局”重开：死亡只是角色血量归零，重载关卡后玩家满血复活、木桩重新生成、分数清零。</li>
+</ol>
+</section>
+
+<!-- 8 -->
+<section id="sec8">
+<h2>8. 编译与验证</h2>
+
+<h3>8.1 编译</h3>
+<pre><code>&amp; "D:\Program Files\UE_4.27\Engine\Build\BatchFiles\Build.bat" demoEditor Win64 Development "E:\UE_PROJECTS\UE_Demo\demo.uproject" -waitmutex -NoHotReload</code></pre>
+<ul>
+  <li>这一篇新增了类（<code>AMyPlayerFireball</code>）、动态委托（<code>FMyGameEndedEvent</code>）、<code>UFUNCTION</code> 回调和 <code>Build.cs</code> 模块依赖，全部是反射/UHT 相关改动，<strong>必须关掉编辑器再编译，编译完重新打开编辑器</strong>。</li>
+  <li>改过 <code>demo.Build.cs</code> 后第一次编译会重新跑 UHT（约 1 分钟），之后增量编译只需几秒到几十秒。</li>
+  <li>如果刚改过 <code>DefaultInput.ini</code>（例如新增的 <code>Restart</code>/R），重新打开编辑器后按键映射才生效。</li>
+</ul>
+
+<h3>8.2 编辑器里验证</h3>
+<table>
+  <tr><th>操作</th><th>画面 / UI 应该看到</th><th>日志（Output Log 搜 <code>[Combat]</code>）</th></tr>
+  <tr><td>进入游戏</td><td>玩家出现在 <code>PlayerStart</code>（0, 0, 112）处，血条 100%，分数 0，准星在屏幕中央</td><td><code>[Combat] Spawned 3 dummy targets around player</code></td></tr>
+  <tr><td>转身面向任一木桩，按 <strong>F</strong> 或 <strong>鼠标右键</strong></td><td>身前飞出一颗橙色发光火球，直线飞向准星方向</td><td><code>[Combat] Player cast Fireball (damage=25.0, speed=2200)</code></td></tr>
+  <tr><td>0.5 秒内再按一次</td><td>没有新火球</td><td>无新日志（<code>bFireballReady</code> 挡住）</td></tr>
+  <tr><td>火球命中木桩</td><td>火球消失，木桩掉 25 血（靠日志看）</td><td><code>[Health] MyDummyTarget_0 took 25.0 damage from ... -&gt; 25.0/50.0</code> → <code>[Combat] Fireball hit MyDummyTarget_0 for 25.0</code></td></tr>
+  <tr><td>再中一发</td><td>木桩消失，分数 +10</td><td><code>... -&gt; 0.0/50.0</code> → <code>Dummy killed by ..., score +10</code> → <code>Score = 10</code> → <code>Remaining dummies: 2</code></td></tr>
+  <tr><td>打光 3 个木桩</td><td>屏幕正中出现金色“您胜了！”+ 提示 +“再来一局 / 退出游戏”按钮，鼠标指针可见；WASD/T/F 失效</td><td><code>Remaining dummies: 0</code> → <code>Game ended: Victory</code> → <code>Result shown: Victory</code></td></tr>
+  <tr><td>站着不动被木桩打死</td><td>血条归零，屏幕正中出现红色“您失败了！”+ 提示 +“再来一局 / 退出游戏”按钮</td><td><code>Player killed by ...</code> → <code>Game ended: Defeat</code> → <code>Result shown: Defeat</code></td></tr>
+  <tr><td>结算画面按 <strong>R</strong> 或点“再来一局”</td><td>画面重新加载：血条 100%、分数 0、3 个木桩重新出现，鼠标隐藏，WASD/T/F 恢复可用</td><td><code>[Combat] Restarting level NewMap</code> → <code>Spawned 3 dummy targets around player</code></td></tr>
+  <tr><td>结算画面按 <strong>Esc</strong> 或点“退出游戏”</td><td>退出游戏</td><td>—</td></tr>
+  <tr><td>对局进行中按 R</td><td>无效，不会重开</td><td>无 <code>Restarting level</code> 日志（<code>bResultShown</code> 挡住）</td></tr>
+  <tr><td>朝天上/远处空地按 F，等 4 秒</td><td>火球飞出后自行消失，不报错</td><td>无（<code>SetLifeSpan(4.0)</code> 到期销毁）</td></tr>
+  <tr><td>贴着树/墙按 F</td><td>火球撞上就消失，玩家自己不掉血</td><td>无 <code>Fireball hit</code> 日志（不是可受伤目标）</td></tr>
+</table>
+<p class="note">若按 F 完全没反应：先确认编辑器是在改完 <code>DefaultInput.ini</code> <strong>之后</strong>重新打开的；再确认 <code>Config/DefaultInput.ini</code> 里确实有两条 <code>PlayerFireball</code>；最后看日志有没有 <code>Player cast Fireball</code>——有日志说明输入没问题，是火球外观或方向问题。</p>
+
+<h3>8.3 无头冒烟测试（不打开编辑器窗口）</h3>
+<p>普通冒烟：不带任何测试参数启动，只验证木桩照常开火、玩家被打死后停在失败结算画面（进程不会自己退出，所以等待日志出现 <code>Result shown: Defeat</code> 后手动结束进程）：</p>
+<pre><code>$log = "$env:TEMP\demo_final_plain.log"
+$p = Start-Process -FilePath "D:\Program Files\UE_4.27\Engine\Binaries\Win64\UE4Editor.exe" -ArgumentList @(
+    "E:\UE_PROJECTS\UE_Demo\demo.uproject", "/Game/NewMap",
+    "-game", "-nullrhi", "-nosound", "-unattended", "-nopause", "-log", "-abslog=$log"
+) -PassThru
+# 等日志出现 Result shown: Defeat 后：Stop-Process -Id $p.Id
+Select-String -Path $log -Pattern '\[Combat\]|\[Health\]' -Encoding UTF8 | ForEach-Object { $_.Line }</code></pre>
+<p>开发时还临时加过 <code>-AutoFireballSmoke</code>、<code>-AutoWinSmoke</code>、<code>-AutoLoseSmoke</code>、<code>-AutoRestartSmoke</code> 四个命令行开关做自动验证（测完已从源码删除）。当时几种关键日志如下，可以拿来对照你的运行结果：</p>
+<pre><code>; —— 火球自动测试：传送到木桩前 4 米，连放两发 ——
+[AutoTest] first CastFireball, dummy=MyDummyTarget_0, dist=410
+[Combat] Player cast Fireball (damage=25.0, speed=2200)
+[Health] MyDummyTarget_0 took 25.0 damage from MyMyBaseCharacter_2 -&gt; 25.0/50.0
+[Combat] Fireball hit MyDummyTarget_0 for 25.0
+[AutoTest] second CastFireball, scoreBefore=0
+[Combat] Player cast Fireball (damage=25.0, speed=2200)
+[Health] MyDummyTarget_0 took 25.0 damage from MyMyBaseCharacter_2 -&gt; 0.0/50.0
+[Combat] Fireball hit MyDummyTarget_0 for 25.0
+[Combat] MyDummyTarget_0 destroyed by MyMyBaseCharacter_2
+[Combat] Dummy killed by MyMyBaseCharacter_2, score +10
+[Combat] Score = 10
+[AutoTest] Final score=10
+
+; —— 胜利自动测试：一次对 3 个木桩各造成 50 伤害 ——
+[Combat] Remaining dummies: 2 → 1 → 0
+[Combat] Score = 10 → 20 → 30
+[Combat] Game ended: Victory
+[Combat] Result shown: Victory
+[AutoTest] Win final score=30, gameEnded=1
+
+; —— 失败自动测试：对玩家造成 100 伤害 ——
+[Combat] Player killed by MyDummyTarget_0
+[Combat] Game ended: Defeat
+[Combat] Result shown: Defeat
+[AutoTest] Lose final score=0, gameEnded=1
+
+; —— 再来一局自动测试：第 1 次进入关卡打掉 3 个木桩触发胜利，再模拟按 R ——
+[AutoTest] GameMode BeginPlay pass=1 score=0 remaining=3
+[Combat] Remaining dummies: 2 → 1 → 0
+[Combat] Game ended: Victory
+[Combat] Result shown: Victory
+[AutoTest] pass1: simulating R key (OnRestartPressed), score=30
+[Combat] Restarting level NewMap
+; —— 关卡重载后的第 2 次 BeginPlay：World 全新，数值回到初始 ——
+[AutoTest] GameMode BeginPlay pass=2 score=0 remaining=3
+[Combat] Spawned 3 dummy targets around player
+[AutoTest] pass2 after restart: score=0 remaining=3</code></pre>
+<p>注意 <code>Result shown</code> 在三种测试里都只出现一次，说明 <code>bGameEnded</code> + <code>bResultShown</code> 两道防重复都生效；重开后新一局 <code>score=0 remaining=3</code>，说明分数、木桩数、胜负状态确实全部清零。</p>
+</section>
+
+<!-- 9 -->
+<section id="sec9">
+<h2>9. 常见坑</h2>
+<ol>
+  <li><strong>按 F / 右键没反应</strong>：改 <code>DefaultInput.ini</code> 后没重新打开编辑器；或 <code>PlayerFireball</code> 拼写不一致（C++ 里的字符串和 ini 的 <code>ActionName</code> 必须一字不差）；或 <code>BindAction</code> 没写 / 写成了另一个函数名。</li>
+  <li><strong>火球一出来就把自己打掉血</strong>：命中判断忘了 <code>HitActor != DamageInstigator.Get()</code>，或忘了在 <code>Launch()</code> 里 <code>IgnoreActorWhenMoving(InInstigator, true)</code>；另外出生点要在胶囊体外面（本篇 90cm）。</li>
+  <li><strong>火球往地上钻 / 不跟准星走</strong>：用了相机朝向（ControlRotation）而不是 <code>GetActorForwardVector()</code>，镜头一低头火球就扎地；本作角色朝向只跟 Yaw 走，水平发射最稳。</li>
+  <li><strong>火球飞得慢/不动</strong>：<code>Launch()</code> 里 <code>Velocity</code> 没设或方向是零向量；或者把 <code>InitialSpeed</code> 设了非零又没按 04 篇的方式处理——本篇配置是 <code>InitialSpeed = 0</code>、<code>MaxSpeed = 0</code>，速度完全由 <code>Velocity</code> 决定。</li>
+  <li><strong>火球穿过薄墙</strong>：<code>ProjectileMovement-&gt;bSweepCollision = false</code>，高速小物体一帧跨过墙体；保持 <code>true</code>（或用更厚的碰撞）。</li>
+  <li><strong>火球外观是白球/粉球（材质丢失）</strong>：<code>/Engine/BasicShapes/BasicShapeMaterial</code> 路径写错，或者改颜色时参数名不是 <code>Color</code>；用 <code>UMaterialInstanceDynamic</code> 改色，别去改引擎原始材质。</li>
+  <li><strong>火球能无限连发 / 冷却不生效</strong>：忘了 <code>bFireballReady = false</code> 或冷却回调没绑定；另外 <code>SetTimer</code> 的时间参数用 <code>FMath::Max(FireballCooldown, 0.01f)</code>，冷却被调成 0 时也安全。</li>
+  <li><strong>玩家死了还能放火球</strong>：<code>CastFireball()</code> 里要判 <code>HealthComponent-&gt;&amp;&amp;HealthComponent-&gt;IsDead()</code>，和 05 篇的 <code>Attack()</code> 一样。</li>
+  <li><strong>结算后角色还能动、还能放火球</strong>：<code>ShowResult()</code> 里忘了 <code>MyChar-&gt;DisableInput(this)</code>；注意传的是 PlayerController（<code>this</code>），不是别的对象。</li>
+  <li><strong>结算后按 Esc 退不出去 / 按 R 不重开</strong>：<code>Quit</code>、<code>Restart</code> 必须绑在 PlayerController 的输入组件上（而不是角色上）；如果误绑到角色身上，<code>DisableInput</code> 会把它们一起禁掉。检查 <code>AMyPlayerController::SetupInputComponent</code> 里 <code>BindAction("Quit", ...)</code> 和 <code>BindAction("Restart", ...)</code>，以及 <code>DefaultInput.ini</code> 有没有 <code>Restart</code>(R) 映射、改完 ini 后有没有重开编辑器。</li>
+  <li><strong>结算画面看不到鼠标 / 按钮点不动</strong>：<code>ShowResult()</code> 忘了设 <code>bShowMouseCursor = true</code> 和 <code>SetInputMode(FInputModeGameAndUI)</code>；GameOnly 下鼠标被捕获隐藏，Slate 按钮收不到点击。</li>
+  <li><strong>点“再来一局”报错或关卡没切过去</strong>：<code>OpenLevel</code> 传的关卡名不对——PIE 下必须用 <code>UGameplayStatics::GetCurrentLevelName(this, true)</code> 去掉 <code>UEDPIE_0_</code> 前缀；另外 <code>OpenLevel</code> 会销毁当前 World，调用后不要再访问 PlayerController 的成员。</li>
+  <li><strong>对局中按 R 突然重开</strong>：<code>OnRestartPressed</code> 少了 <code>if (bResultShown)</code> 门卫；按键是绑在会话级控制器上的，任何时候都收得到，必须自己判断是否在结算画面。</li>
+  <li><strong>再来一局后分数/木桩/血量没重置</strong>：如果不用 <code>OpenLevel</code> 而是想“原地重置”，需要手动还原分数、剩余木桩、玩家血量、输入禁用、冷却定时器、Slate 控件等一大堆状态，极易漏；直接重载关卡最省心。</li>
+  <li><strong>玩家不出生在 PlayerStart / 出生在两个地方 / 是透明的 DefaultPawn</strong>：三选一查——① <code>DefaultPawnClass</code> 没设成 <code>BP_MyBaseCharacter</code>（或 <code>FClassFinder</code> 路径写错，日志会有 <code>BP_MyBaseCharacter not found</code> 警告）；② 关卡里还留着手动摆放的 <code>BP_MyBaseCharacter</code>（勾了 <code>AutoPossess Player0</code>），和 GameMode 生成的默认 Pawn 抢控制器，删掉摆放的那个实例；③ 关卡里没有 <code>PlayerStart</code>，日志会出现 <code>RestartPlayerAtPlayerStart: Player start not found</code>，在关卡里摆一个出生点即可。</li>
+  <li><strong><code>ConstructorHelpers::FClassFinder</code> 编译报错 / 运行崩溃</strong>：它只能在构造函数（UObject 构造阶段）里调用，不要挪到 <code>BeginPlay</code> 或普通函数里；加载失败时先判 <code>Class != nullptr</code> 再赋值，并准备 C++ 基类兜底。</li>
+  <li><strong>死亡后游戏直接没了、看不到“您失败了！”</strong>：<code>OnDeath</code> 里还留着旧的 <code>QuitGame</code>，删掉它，改为 <code>GameMode-&gt;NotifyPlayerDefeated()</code> + 兜底 <code>ShowResult(false)</code>。</li>
+  <li><strong>“您胜了！”和“您失败了！”同时出现，或弹两次</strong>：<code>EndGame()</code> 少了 <code>bGameEnded</code> 守卫，或 <code>ShowResult()</code> 少了 <code>bResultShown</code>；两处都要有。</li>
+  <li><strong>木桩全灭后反而弹出失败</strong>：木桩 <code>HandleDummyDeath</code> 在 <code>bGameEnded</code> 为 true 时还在继续判断 <code>RemainingDummies == 0</code>——必须先 <code>if (bGameEnded) return;</code>。</li>
+  <li><strong>中文显示成方块/问号</strong>：Slate 默认字体（Roboto）没有中文字形，必须指定 <code>DroidSansFallback.ttf</code>；或者源码编码问题，中文写进 <code>TEXT</code> 字面量时用 <code>\uXXXX</code> 转义最稳。</li>
+  <li><strong>编译报 <code>unresolved external symbol ... SOverlay ...</code></strong>：<code>demo.Build.cs</code> 没加 <code>Slate</code> / <code>SlateCore</code>，或加了没重新跑 UHT；改完 <code>Build.cs</code> 要重新编译。</li>
+  <li><strong>“您胜了！”没出现，日志却打了 <code>Result shown</code></strong>：<code>-nullrhi</code> 无头测试时根本没有渲染；编辑器里如果 <code>GameViewport</code> 为空会打 <code>GameViewport unavailable</code> 警告。正常 PIE / <code>-game</code> 窗口下都能看到，位于屏幕正中央、盖在 <code>bp_ui</code> 之上的 ZOrder 100。</li>
+  <li><strong>结算后天空还有木桩子弹飞过来打你</strong>：木桩已销毁但之前发出的子弹还在路上（伤害发起者为空）。正常现象；想干净可在结算时清场或让子弹命中前检查 <code>IsGameEnded()</code>（见 7.1 实测细节）。</li>
+</ol>
+</section>
+
+<!-- 10 -->
+<section id="sec10">
+<h2>10. 小练习</h2>
+<ol>
+  <li><strong>爆炸范围伤害</strong>：火球命中目标时，用它做一次 <code>SphereOverlapActors</code>（半径 250），对范围内所有实现 <code>IMyDamageable</code> 的 Actor 造成衰减伤害；注意排除玩家自己，并避免同一个目标在“直接命中 + 范围”里被结算两次（用 <code>TSet</code> 去重）。</li>
+  <li><strong>换成真正的火焰外观</strong>：把 <code>AMyPlayerFireball</code> 做成蓝图子类替换 Mesh 为火焰模型/粒子，再在 <code>BP_MyBaseCharacter</code> 的 <code>FireballClass</code> 里指向它；体会一下“逻辑类 + 蓝图子类配置”的分工。</li>
+  <li><strong>原地重开（进阶版“再来一局”）</strong>：已经实装的“再来一局”是用 <code>OpenLevel</code> 重载关卡；试着改成不切图、原地重置——给 GameMode 加一个 <code>ResetRound()</code>：清空分数、<code>bGameEnded = false</code>、<code>RemainingDummies = 3</code>、销毁残留木桩重新生成、把玩家传送回出生点并回满血、恢复 <code>EnableInput</code>、移除 Slate 结算控件、切回 GameOnly 并隐藏鼠标。对比两种做法的优劣（哪些状态容易漏？重载关卡有哪些代价？）。</li>
+  <li><strong>把结算界面迁进 UMG</strong>：在 <code>bp_ui</code> 里加一个隐藏的结算面板（大字 Text + 黑色半透明底），<code>UMyUIBase</code> 新增 <code>ShowResult(bool bVictory)</code>，让 PlayerController 调它而不是 Slate；对比一下两种做法各自的优缺点（资产依赖 vs 纯代码）。</li>
+  <li><strong>用 <code>OnHealthChanged</code> 做木桩血条</strong>：木桩挨火球掉 25 血时，在头顶飘出一个扣血数字。</li>
+  <li><strong>抛物线火球</strong>：把 <code>ProjectileGravityScale</code> 改成 1，并给一个抬高的初始仰角，做成“扔火球”的手感；对比 04 篇里不同发射方式的区别。</li>
+  <li><strong>资源限制</strong>：加一个 <code>Mana</code> 或弹药数，放火球消耗 10 点，耗尽后按 F 无效，击杀木桩回 5 点。</li>
+</ol>
+</section>
+
+<!-- 11 -->
+<section id="sec11">
+<h2>11. 接下来还能往哪学</h2>
+<p>到这里，这个战斗 demo 已经是一条完整的闭环：</p>
+<pre><code>玩家按 T 近战 → 扫掠命中 → 木桩挨打掉血 → 死亡 → 加分 → 分数 UI 更新
+玩家按 F / 鼠标右键 → 火球飞行 → 命中木桩同样扣血、死亡、加分
+3 个木桩全部死亡 → GameMode 广播胜利 → 屏幕正中金色“您胜了！”
+木桩定时开火 → 子弹命中 → 玩家掉血 → 死亡 → GameMode 广播失败 → 红色“您失败了！”
+结算画面 → 按 R / 点“再来一局” → OpenLevel 重载当前关卡 → 满血、0 分、3 个木桩重新开始
+结算画面 → 按 Esc / 点“退出游戏” → QuitGame 退出</code></pre>
+<ul>
+  <li><strong>GameState / PlayerState</strong>：对局状态（是否结束、胜者、剩余目标）现在在 GameMode 里，单机够用；做联机或需要回放时，把它迁到 GameState。</li>
+  <li><strong>真正的关卡流程</strong>：主菜单 → 游玩 → 结算 → 重开/下一关，对应 <code>OpenLevel</code>、<code>SetInputMode</code>、UMG 菜单。</li>
+  <li><strong>伤害表现层</strong>：受击闪红、飘字伤害、火球命中爆破特效、胜利/失败音效——都挂在现成的事件（<code>OnHealthChanged</code> / <code>OnDeath</code> / <code>OnGameEnded</code>）上，核心逻辑不用改。</li>
+  <li><strong>更通用的投射物</strong>：如果以后武器多了，可以把火球、子弹的公共部分抽成一个基类或组件（伤害、寿命、忽略发射者、命中回调），差异部分（速度、外观、特效）留给子类/数据配置。</li>
+  <li><strong>正式的美术与动画</strong>：换成真正的火焰模型/粒子、给角色加施法动画和发射点（Socket），让火球从手里而不是胶囊体中央飞出去。</li>
+</ul>
+<p>回看整个系列：<a href="01_HealthComponent.html">01 伤害接口与生命值组件</a>、<a href="02_PlayerControllerHealthUI.html">02 控制器与血条</a>、<a href="03_DummyTargetsAndProjectiles.html">03 木桩与飞弹</a>、<a href="04_ProjectileLaunchMethods.html">04 子弹发射方式</a>、<a href="05_PlayerAttackAndHitDetection.html">05 玩家攻击与命中</a>。从扣血组件到双向战斗再到胜负结算，撑起整套代码的始终是那两条老规矩：<strong>攻击方只认接口</strong>、<strong>数据持有者用委托广播事件</strong>。</p>
+</section>
+
+</main>
+
+<footer>
+  战斗循环教程 06 · 完 ｜ 上一篇：<a href="05_PlayerAttackAndHitDetection.html">05 玩家攻击与命中</a> ｜ 回到开头：<a href="01_HealthComponent.html">01 伤害接口与生命值组件</a>
+</footer>
+
+</div>
+</body>
+</html>

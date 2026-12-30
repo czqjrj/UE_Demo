@@ -166,16 +166,18 @@ footer a { color: var(--muted); }
 <div class="page">
 
 <header class="hero">
-  <div class="series">UE 4.27 · 战斗循环教程 · 05 / 05</div>
+  <div class="series">UE 4.27 · 战斗循环教程 · 05 / 06</div>
   <h1>玩家攻击：按 T 打木桩、扣血、加分</h1>
   <p>一句话：按 T 挥拳 → 0.5 秒后在前方扫一下 → 扫到木桩就扣 25 血 → 两下打碎 → 加 10 分 → 屏幕上的分数跟着变。</p>
   <p>前面 01–04 篇里都是“木桩打玩家”。这一篇把方向反过来，顺手把 02 篇留的“分数占位”接上真数据。</p>
+  <p class="note">补充（已实装）：木桩出生在 7 米外，近战要走近了才打得到；现在玩家还可以按 <strong>F</strong> 或 <strong>鼠标右键</strong> 放火球远程打木桩，详见文末“补充：玩家火球”与 <a href="06_FireballAndGameResult.html">06 篇</a>。</p>
   <nav class="chips">
     <a href="01_HealthComponent.html">01 生命值</a>
     <a href="02_PlayerControllerHealthUI.html">02 控制器与血条</a>
     <a href="03_DummyTargetsAndProjectiles.html">03 木桩与飞弹</a>
     <a href="04_ProjectileLaunchMethods.html">04 子弹发射方式</a>
     <a class="cur" href="05_PlayerAttackAndHitDetection.html">05 玩家攻击与命中</a>
+    <a href="06_FireballAndGameResult.html">06 火球与胜负结算</a>
   </nav>
 </header>
 
@@ -193,6 +195,8 @@ footer a { color: var(--muted); }
     <li><a href="#sec7">编译与验证</a></li>
     <li><a href="#sec8">常见坑</a></li>
     <li><a href="#sec9">小练习</a></li>
+    <li><a href="#sec-fireball">补充：玩家火球（F / 鼠标右键）</a></li>
+    <li><a href="#sec-result">补充：胜负结算（您胜了！/ 您失败了！）</a></li>
     <li><a href="#sec10">接下来还能往哪学</a></li>
   </ol>
 </nav>
@@ -661,7 +665,7 @@ else
   <tr><td>走近木桩按一次 T，等 0.5 秒</td><td>木桩掉 25 血（木桩暂时没有血条，靠日志看）</td><td><code>[Health] MyDummyTarget_0 took 25.0 damage from ... -&gt; 25.0/50.0</code> 和 <code>[Combat] Player hit MyDummyTarget_0 for 25.0</code></td></tr>
   <tr><td>等挥拳结束（约 5 秒）再按一次 T</td><td>木桩消失，分数变成 10</td><td><code>... -&gt; 0.0/50.0</code> → <code>[Combat] MyDummyTarget_0 destroyed by ...</code> → <code>Dummy killed by ..., score +10</code> → <code>Score = 10</code></td></tr>
   <tr><td>立刻再按 T（前一次还没结束）</td><td>没有新攻击，木桩不掉血</td><td>无新日志（<code>bIsAttacking</code> 挡住了）</td></tr>
-  <tr><td>站着不动被木桩打</td><td>血条每发 -10%，约 12 秒死亡退出</td><td><code>[Combat] Player killed by MyDummyTarget_...</code></td></tr>
+  <tr><td>站着不动被木桩打</td><td>血条每发 -10%，约 12 秒死亡，屏幕中央显示“您失败了！”</td><td><code>[Combat] Player killed by MyDummyTarget_...</code> → <code>[Combat] Game ended: Defeat</code> → <code>[Combat] Result shown: Defeat</code></td></tr>
 </table>
 <p>如果挥拳总是打不到木桩，先看距离：<code>AttackRange = 160</code> + 半径 45，大约要走到角色中心离木桩中心 2 米以内；还不够就把 <code>AttackRadius</code> 调大试试。</p>
 
@@ -715,9 +719,85 @@ Select-String -Path $log -Pattern '\[Combat\]|\[Health\]' -Encoding UTF8 | ForEa
   <li><strong>木桩重生</strong>：让 GameMode 在 <code>HandleDummyDeath</code> 里延迟 5 秒，在那个木桩原来的位置再生成一个新的（用 <code>SetTimer</code> + lambda 或保存出生点数组）；注意新木桩也要订阅 <code>OnDeath</code>，否则打死了不加分。想一想：重生后分数是继续累加，还是清空重来？</li>
   <li><strong>给木桩加血条</strong>：借鉴 02 篇，在木桩的 <code>OnHealthChanged</code> 里更新一个世界空间 Widget（或者先用 <code>UE_LOG</code> 打出血量变化）。思考：木桩血条该由谁持有、谁负责创建？</li>
   <li><strong>做真正的阵营</strong>：把“木桩不打木桩”的 <code>Cast&lt;AMyDummyTarget&gt;</code> 换成 <code>TeamId</code> 或 <code>FGenericTeamId</code>（玩家 1 队、木桩 2 队），在伤害入口比较双方队伍。这样以后加“友方 NPC”也不用改代码。</li>
-  <li><strong>玩家发射子弹</strong>（结合 04 篇）：新建 <code>AMyPlayerProjectile</code>，复用 <code>UProjectileMovementComponent</code> 那套；给子弹或目标加阵营判断，让玩家子弹能打木桩、木桩子弹只打玩家。或者干脆用 Hitscan 射线做一把远程武器。</li>
+  <li><strong>玩家火球已经实装</strong>（见上方“补充：玩家火球”）：试试给它加爆炸范围伤害、换成真正的火焰模型/粒子，或者把 <code>FireballDamage</code>、<code>FireballSpeed</code>、<code>FireballCooldown</code> 调成你喜欢的手感。</li>
   <li><strong>调参感受手感</strong>：把 <code>AttackRadius</code> 改成 10 看看多难打中；把 <code>AttackRange</code> 改成 300 试试隔空打桩；把 <code>AttackHitDelay</code> 改成 4.0（接近动画结尾）再按 T，体会“延迟必须小于动画时长”这条规则。</li>
 </ol>
+</section>
+
+<!-- 9.5 -->
+<section id="sec-fireball">
+<h2>补充：玩家火球（F / 鼠标右键）</h2>
+<p class="note">完整分步讲解见 <a href="06_FireballAndGameResult.html">06 火球与胜负结算</a>，这里只列要点。</p>
+<p>木桩出生在玩家前方约 7 米，近战扫掠只有约 2 米，所以刚进关卡直接按 T 是打不到的，要先走近。为了不用每次都跑到木桩面前，项目里又加了一颗远程火球：</p>
+<ul>
+  <li><strong>按键</strong>：<code>Config/DefaultInput.ini</code> 新增 <code>PlayerFireball</code> 动作，绑定 <strong>F</strong> 和 <strong>鼠标右键</strong>；<code>AMyBaseCharacter::SetupPlayerInputComponent</code> 把它绑到 <code>CastFireball()</code>。</li>
+  <li><strong>发射</strong>：<code>CastFireball()</code> 默认伤害 25、速度 2200cm/s、冷却 0.5 秒；在角色中心前方 90cm 生成 <code>AMyPlayerFireball</code>，沿角色正前方水平飞出。</li>
+  <li><strong>火球类</strong>：<code>AMyPlayerFireball</code> 和木桩子弹一样用 <code>UProjectileMovementComponent</code> 飞行，命中时只认 <code>IMyDamageable</code> 接口并调用 <code>Execute_ApplyDamage</code>，伤害发起者传玩家，所以打死木桩照样走 <code>OnDeath</code> → GameMode 加 10 分 → UI 更新。</li>
+  <li><strong>外观</strong>：当前用引擎自带球体 + 橙色动态材质 + 橙色点光源做占位，没有额外美术资产；以后可以在蓝图子类里替换成火焰模型或粒子特效。</li>
+  <li><strong>注意</strong>：火球会被地形、树、墙挡住（它们也是 <code>WorldStatic</code>），只处理一次命中的 Pawn/WorldStatic，不会伤害发射者自己。</li>
+</ul>
+<pre><code>玩家按 F / 鼠标右键
+  → AMyBaseCharacter::CastFireball()
+  → SpawnActor&lt;AMyPlayerFireball&gt; + Launch(前方, 2200, 25, 玩家)
+  → OnProjectileStop：命中实现了 IMyDamageable 的木桩
+  → Execute_ApplyDamage(木桩, 25, 玩家)
+  → 木桩 50 → 25 → 0，触发 OnDeath → GameMode 加分 → UI 分数 +10</code></pre>
+</section>
+
+<!-- 9.6 -->
+<section id="sec-result">
+<h2>补充：胜负结算（您胜了！/ 您失败了！）</h2>
+<p class="note">完整分步讲解见 <a href="06_FireballAndGameResult.html">06 火球与胜负结算</a>，这里只列要点。</p>
+<p>一局游戏的两种结局现在都会在屏幕中央给出大字提示，由 GameMode 统一判定并通过 <code>OnGameEnded(bool bVictory)</code> 广播：</p>
+<table>
+  <tr><th>结局</th><th>触发条件</th><th>屏幕显示</th><th>日志</th></tr>
+  <tr><td><strong>胜利</strong></td><td>3 个木桩全部被击杀（<code>RemainingDummies</code> 减到 0）</td><td>金色“您胜了！”</td><td><code>[Combat] Game ended: Victory</code> → <code>[Combat] Result shown: Victory</code></td></tr>
+  <tr><td><strong>失败</strong></td><td>玩家生命值降到 0，控制器调用 <code>GameMode-&gt;NotifyPlayerDefeated()</code></td><td>红色“您失败了！”</td><td><code>[Combat] Game ended: Defeat</code> → <code>[Combat] Result shown: Defeat</code></td></tr>
+</table>
+<ul>
+  <li><strong>GameMode 记状态</strong>：<code>bGameEnded</code> 保证胜负只广播一次；先死还是先清完木桩，以先发生的事件为准，不会出现“失败后又弹出胜利”。</li>
+  <li><strong>PlayerController 负责显示</strong>：在 <code>BeginPlay</code> 里订阅 <code>OnGameEnded</code>；收到后禁用角色输入（WASD/T/F 不再响应），用 Slate 创建全屏半透明遮罩 + 居中大字，加入视口最上层。</li>
+  <li><strong>中文字体</strong>：Slate 默认 Roboto 字体不含中文字形，结算文字指定使用引擎自带的 <code>DroidSansFallback.ttf</code>；文本用 Unicode 转义写入源码，避免文件编码导致中文乱码。</li>
+  <li><strong>怎么退出 / 怎么再来一局</strong>：结算后不再自动退出，屏幕正中显示“再来一局 / 退出游戏”按钮和“按 R 再来一局 ｜ 按 Esc 退出游戏”提示；<code>Quit</code>、<code>Restart</code> 按键绑定在 PlayerController 上，即使角色输入被禁用仍然有效（详见 <a href="06_FireballAndGameResult.html">06 篇 6.4</a>）。</li>
+</ul>
+<pre><code>// demoGameModeBase.h
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FMyGameEndedEvent, bool, bVictory);
+
+UPROPERTY(BlueprintAssignable, Category = "Game")
+FMyGameEndedEvent OnGameEnded;
+
+UFUNCTION(BlueprintCallable, Category = "Game")
+void NotifyPlayerDefeated();
+
+// demoGameModeBase.cpp
+void AdemoGameModeBase::EndGame(bool bVictory)
+{
+	if (bGameEnded) { return; }
+	bGameEnded = true;
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Game ended: %s"), bVictory ? TEXT("Victory") : TEXT("Defeat"));
+	OnGameEnded.Broadcast(bVictory);
+}</code></pre>
+<pre><code>// MyPlayerController.cpp
+void AMyPlayerController::OnGameEnded(bool bVictory)
+{
+	ShowResult(bVictory);   // bResultShown 守卫，只显示一次
+}
+
+void AMyPlayerController::ShowResult(bool bVictory)
+{
+	if (bResultShown) { return; }
+	bResultShown = true;
+
+	if (AMyBaseCharacter* MyChar = GetMyBaseCharacter())
+	{
+		MyChar-&gt;DisableInput(this);   // 结算后锁住角色操作；Esc 仍由 PlayerController 处理
+	}
+
+	const FText ResultText = FText::FromString(bVictory
+		? TEXT("\u60A8\u80DC\u4E86\uFF01")        // 您胜了！
+		: TEXT("\u60A8\u5931\u8D25\u4E86\uFF01")); // 您失败了！
+	// AddResultWidget：SOverlay 遮罩 + 居中 STextBlock，字体 DroidSansFallback.ttf
+}</code></pre>
 </section>
 
 <!-- 10 -->
@@ -725,7 +805,9 @@ Select-String -Path $log -Pattern '\[Combat\]|\[Health\]' -Encoding UTF8 | ForEa
 <h2>10. 接下来还能往哪学</h2>
 <p>到这里，战斗循环形成了完整闭环：</p>
 <pre><code>玩家按 T → 扫掠命中 → 木桩挨打掉血 → 死亡 → GameMode 加分 → UI 更新分数
-木桩定时开火 → 子弹扫掠命中 → 玩家掉血 → 死亡 → 退出游戏</code></pre>
+玩家按 F → 火球飞行 → 命中木桩同样扣血、死亡、加分
+3 个木桩全部死亡 → GameMode 广播胜利 → 屏幕显示“您胜了！”
+木桩定时开火 → 子弹扫掠命中 → 玩家掉血 → 死亡 → GameMode 广播失败 → 屏幕显示“您失败了！”→ 按 Esc 退出</code></pre>
 <ul>
   <li><strong>动画通知（AnimNotify）</strong>：把命中判定从“定时器近似”升级成“动画帧精确触发”，是下一步最值得学的点。</li>
   <li><strong>木桩重生 / 刷怪节奏</strong>：把 <code>SetTimer</code> 的“延迟一次性调用”用到 GameMode 里，配合数组管理出生点。</li>
@@ -739,7 +821,7 @@ Select-String -Path $log -Pattern '\[Combat\]|\[Health\]' -Encoding UTF8 | ForEa
 </main>
 
 <footer>
-  战斗循环教程 05 · 完 ｜ 上一篇：<a href="04_ProjectileLaunchMethods.html">04 子弹发射的其它方式</a> ｜ 回到开头：<a href="01_HealthComponent.html">01 伤害接口与生命值组件</a>
+  战斗循环教程 05 · 完 ｜ 上一篇：<a href="04_ProjectileLaunchMethods.html">04 子弹发射的其它方式</a> ｜ 下一篇：<a href="06_FireballAndGameResult.html">06 火球与胜负结算</a> ｜ 回到开头：<a href="01_HealthComponent.html">01 伤害接口与生命值组件</a>
 </footer>
 
 </div>

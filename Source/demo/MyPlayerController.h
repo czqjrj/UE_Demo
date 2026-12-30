@@ -11,6 +11,8 @@
 // 前置声明（实现文件里再包含对应头文件）
 class UMyUIBase;
 class AMyBaseCharacter;
+class SWidget;
+class FReply;
 
 /**
  * demo 项目的玩家控制器：UI（bp_ui）、玩家级设置与生命值事件订阅的主持有者。
@@ -18,10 +20,12 @@ class AMyBaseCharacter;
  * 职责：
  *  - UI：创建并持有 bp_ui，把游戏数据推给 UI（UI 自己只负责显示）
  *  - 生命值：附身时订阅当前角色的 UMyHealthComponent 事件（OnPossess 绑定 / OnUnPossess 解绑），
- *    血量变化时更新 UI 血条，角色死亡时退出游戏
+ *    血量变化时更新 UI 血条，角色死亡时通知 GameMode 结算
  *  - 分数：订阅 AdemoGameModeBase::OnScoreChanged，分数变化时推给 UI（初始值在 BeginPlay 主动读一次）
+ *  - 胜负提示：订阅 AdemoGameModeBase::OnGameEnded，在屏幕中央显示“您胜了！”或“您失败了！”，
+ *    并提供“再来一局”（按 R 或点击按钮，重新加载当前关卡）与“退出游戏”（按 Esc 或点击按钮）
  *  - 相机俯仰限制：PlayerCameraManager 是每个玩家一份的，MinViewPitch / MaxViewPitch 在这里配置
- *  - 会话级输入：Quit 退出游戏（角色切换/重生不影响这些操作）
+ *  - 会话级输入：Quit 退出游戏、Restart 再来一局（角色切换/重生不影响这些操作）
  *
  * 为什么由 PlayerController 持有 UI 并订阅生命值：
  *  - UI 是“每个玩家一套”，控制器的 OwningPlayer 语义与之一致；
@@ -75,9 +79,28 @@ public:
 	UFUNCTION()
 	void OnScoreChanged(int32 NewScore);
 
+	/**
+	 * 对局结束回调：在 BeginPlay 中绑定到 AdemoGameModeBase::OnGameEnded。
+	 * 参数必须与 FMyGameEndedEvent 一致（bool bVictory），且必须是 UFUNCTION()。
+	 * 只真正显示一次（bResultShown 守卫），之后重复调用会被忽略。
+	 */
+	UFUNCTION()
+	void OnGameEnded(bool bVictory);
+
+	/**
+	 * 再来一局：重新加载当前关卡（UGameplayStatics::OpenLevel 当前关卡名）。
+	 * 关卡重载后 GameMode、木桩、玩家血量、分数和 UI 全部重建，等价于重新开始一局。
+	 * 结算画面的“再来一局”按钮和 R 键最终都调用这里。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Game")
+	void RestartGame();
+
 protected:
 	// 关卡开始：创建 bp_ui 并加入视口（等价于蓝图里的 Create Widget + Add to Viewport），并同步初始血量
 	virtual void BeginPlay() override;
+
+	// 结束游戏时把 Slate 结算文字从视口移除，避免遗留悬空 Widget
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	// 附身到新 Pawn 时调用：重新应用相机俯仰限制，并绑定新角色的生命值事件
 	virtual void OnPossess(APawn* InPawn) override;
@@ -124,6 +147,24 @@ protected:
 	UPROPERTY(Transient)
 	UMyUIBase* UI;
 
+	/** 是否已经显示过胜负结果（胜/负只显示一次，之后的事件全部忽略）。 */
+	bool bResultShown;
+
+	/** 胜负提示的 Slate 控件：由 APlayerController::AddViewportWidgetContent 加入视口，EndPlay 时移除。 */
+	TSharedPtr<SWidget> ResultWidget;
+
+	/** 在屏幕中央显示“您胜了！”/“您失败了！”、禁用角色输入并显示鼠标指针；R/Esc 与按钮仍可使用。 */
+	void ShowResult(bool bVictory);
+
+	/** 把胜负文字、提示与“再来一局 / 退出游戏”按钮的 Slate 控件加入视口（GameViewport 为空时只打警告）。 */
+	void AddResultWidget(const FText& ResultText, const FLinearColor& ResultColor);
+
+	/** Slate 按钮“再来一局”的点击回调：调用 RestartGame() 并返回 Handled。 */
+	FReply HandleRestartClicked();
+
+	/** Slate 按钮“退出游戏”的点击回调：走与 Esc 相同的退出流程并返回 Handled。 */
+	FReply HandleQuitClicked();
+
 public:
 	/**
 	 * 获取当前被本控制器附身的玩家角色（相当于 Cast<AMyBaseCharacter>(GetPawn())）。
@@ -133,7 +174,7 @@ public:
 	AMyBaseCharacter* GetMyBaseCharacter() const;
 
 	/**
-	 * 绑定会话级输入（Quit）。
+	 * 绑定会话级输入（Quit 退出、Restart 再来一局）。
 	 * 输入组件由引擎放进成员 InputComponent，直接在上面 BindAction 即可。
 	 */
 	virtual void SetupInputComponent() override;
@@ -141,4 +182,8 @@ public:
 	/** Quit 按键处理（UFUNCTION 供输入系统反射调用）：走 QuitGame 正常退出游戏。 */
 	UFUNCTION()
 	void OnQuitPressed();
+
+	/** Restart 按键处理（UFUNCTION 供输入系统反射调用）：仅在结算画面（bResultShown）生效，调用 RestartGame()。 */
+	UFUNCTION()
+	void OnRestartPressed();
 };

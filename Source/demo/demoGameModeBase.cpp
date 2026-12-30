@@ -5,9 +5,11 @@
 #include "MyPlayerController.h"
 #include "MyDummyTarget.h"
 #include "MyHealthComponent.h"
+#include "MyBaseCharacter.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
+#include "UObject/ConstructorHelpers.h"
 
 namespace
 {
@@ -20,18 +22,30 @@ namespace
 	};
 }
 
-// 构造函数：指定玩家控制器，并说明 Pawn 从哪来。
+// 构造函数：指定玩家控制器和默认 Pawn，并说明 Pawn 从哪来。
 // AMyPlayerController::BeginPlay 负责创建血条 UI（bp_ui）。
 AdemoGameModeBase::AdemoGameModeBase()
 {
 	PlayerControllerClass = AMyPlayerController::StaticClass();
 
-	// 玩家角色由关卡里摆放的 BP_MyBaseCharacter（AutoPossess Player0）提供，
-	// 关掉 GameMode 的默认 Pawn 生成，避免没摆角色时退回生成一个 ADefaultPawn。
-	DefaultPawnClass = nullptr;
+	// 玩家角色由 GameMode 在关卡的 PlayerStart（出生点）处生成：
+	// 默认 Pawn 类优先用蓝图 BP_MyBaseCharacter（带模型/动画/相机等配置），
+	// 找不到蓝图资产时退回 C++ 基类 AMyBaseCharacter，保证 PIE/打包仍能出生。
+	static ConstructorHelpers::FClassFinder<APawn> PlayerPawnBPClass(TEXT("/Game/Character/BP_MyBaseCharacter"));
+	if (PlayerPawnBPClass.Class != nullptr)
+	{
+		DefaultPawnClass = PlayerPawnBPClass.Class;
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Combat] BP_MyBaseCharacter not found; fallback to AMyBaseCharacter"));
+		DefaultPawnClass = AMyBaseCharacter::StaticClass();
+	}
 
 	ScorePerKill = 10;
 	Score = 0;
+	RemainingDummies = 0;
+	bGameEnded = false;
 }
 
 void AdemoGameModeBase::BeginPlay()
@@ -59,6 +73,42 @@ void AdemoGameModeBase::HandleDummyDeath(AActor* Killer)
 {
 	UE_LOG(LogTemp, Log, TEXT("[Combat] Dummy killed by %s, score +%d"), *GetNameSafe(Killer), ScorePerKill);
 	AddScore(ScorePerKill);
+
+	// 对局已结束（例如玩家先死）时只记分，不再触发胜利
+	if (bGameEnded)
+	{
+		return;
+	}
+
+	if (RemainingDummies > 0)
+	{
+		--RemainingDummies;
+	}
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Remaining dummies: %d"), RemainingDummies);
+
+	if (RemainingDummies == 0)
+	{
+		EndGame(true);
+	}
+}
+
+/** 玩家死亡：结束对局并广播失败；重复调用会被 bGameEnded 挡掉。 */
+void AdemoGameModeBase::NotifyPlayerDefeated()
+{
+	EndGame(false);
+}
+
+/** 结束对局：先置 bGameEnded 防止重入，再广播 OnGameEnded；胜负逻辑都收口在这里。 */
+void AdemoGameModeBase::EndGame(bool bVictory)
+{
+	if (bGameEnded)
+	{
+		return;
+	}
+
+	bGameEnded = true;
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Game ended: %s"), bVictory ? TEXT("Victory") : TEXT("Defeat"));
+	OnGameEnded.Broadcast(bVictory);
 }
 
 /**
@@ -70,11 +120,11 @@ void AdemoGameModeBase::HandleDummyDeath(AActor* Killer)
  */
 void AdemoGameModeBase::SpawnDummyTargets()
 {
-	// 关卡开始时 BP_MyBaseCharacter 已经被附身，这里直接拿玩家 Pawn 当参照点
+	// 关卡开始时 GameMode 已经在 PlayerStart 处生成并附身了默认 Pawn，这里直接拿玩家 Pawn 当参照点
 	APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (!PlayerPawn)
 	{
-		// 关卡没摆 BP_MyBaseCharacter（或没被 AutoPossess）时会走到这里：没有参照点只能跳过摆放，留个警告方便排查
+		// 关卡里没有 PlayerStart、或 DefaultPawnClass 没配置成功时会走到这里：没有参照点只能跳过摆放，留个警告方便排查
 		UE_LOG(LogTemp, Warning, TEXT("[Combat] SpawnDummyTargets: no player pawn, skip spawning dummies"));
 		return;
 	}
@@ -82,6 +132,9 @@ void AdemoGameModeBase::SpawnDummyTargets()
 	// 玩家 Actor 原点是胶囊体中心，而木桩原点在脚底，所以要往下挪半个胶囊高度
 	const FVector PlayerLocation = PlayerPawn->GetActorLocation();
 	const float FootZ = PlayerLocation.Z - PlayerPawn->GetSimpleCollisionHalfHeight();
+
+	// 按实际生成成功的木桩数量重新统计剩余目标（正常是 3 个）
+	RemainingDummies = 0;
 
 	for (const FVector2D& Offset : DummyOffsets)
 	{
@@ -96,6 +149,8 @@ void AdemoGameModeBase::SpawnDummyTargets()
 		AMyDummyTarget* Dummy = GetWorld()->SpawnActor<AMyDummyTarget>(AMyDummyTarget::StaticClass(), SpawnLocation, FRotator::ZeroRotator, SpawnParams);
 		if (Dummy)
 		{
+			++RemainingDummies;
+
 			// 订阅木桩的死亡事件：谁打死的（Killer）由生命值组件原样传过来，这里只负责加分
 			if (UMyHealthComponent* DummyHealth = Dummy->GetHealthComponent())
 			{
@@ -105,5 +160,5 @@ void AdemoGameModeBase::SpawnDummyTargets()
 	}
 
 	// 打一条日志，方便在 -game 冒烟测试里确认木桩确实摆出来了
-	UE_LOG(LogTemp, Log, TEXT("[Combat] Spawned %d dummy targets around player"), UE_ARRAY_COUNT(DummyOffsets));
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Spawned %d dummy targets around player"), RemainingDummies);
 }

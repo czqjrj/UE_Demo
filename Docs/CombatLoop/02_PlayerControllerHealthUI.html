@@ -166,7 +166,7 @@ footer a { color: var(--muted); }
 <div class="page">
 
 <header class="hero">
-  <div class="series">UE 4.27 · 战斗循环教程 · 02 / 05</div>
+  <div class="series">UE 4.27 · 战斗循环教程 · 02 / 06</div>
   <h1>PlayerController：听血量、推血条、管死亡</h1>
   <p>一句话：01 篇的账本会拿喇叭喊了，这一篇让玩家“管家”（PlayerController）去听，听完去改血条；血归零就退出游戏。</p>
   <nav class="chips">
@@ -175,6 +175,7 @@ footer a { color: var(--muted); }
     <a href="03_DummyTargetsAndProjectiles.html">03 木桩与飞弹</a>
     <a href="04_ProjectileLaunchMethods.html">04 子弹发射方式</a>
     <a href="05_PlayerAttackAndHitDetection.html">05 玩家攻击与命中</a>
+    <a href="06_FireballAndGameResult.html">06 火球与胜负结算</a>
   </nav>
 </header>
 
@@ -471,6 +472,7 @@ AMyBaseCharacter* ControlledCharacter;</code></pre>
   <li><code>UMyHealthComponent::ApplyDamage</code> 入口有 <code>IsDead()</code> 守门，人死了再挨打直接返回，所以 <code>OnDeath</code> 只会被连续触发一次；死后 <code>Heal</code> 也被忽略，不会“死而复生”再触发第二次。</li>
   <li><strong>不要手动去调 <code>OnDeath(...)</code></strong>：它就该由组件广播来调；自己调等于绕过了“只在第一次归零时触发”的保护。</li>
   <li><code>QuitGame</code> 只是这个 demo 对“死亡”的临时演法（直接退游戏）。以后要做死亡动画、重生、结算界面，把这里换掉就行，<code>UMyHealthComponent</code> 和绑定代码都不用动。</li>
+  <li><strong>后续变化</strong>：现在死亡不再直接 <code>QuitGame</code>，而是交给 GameMode 结算并在屏幕中央显示“您失败了！”，可按 R / 点“再来一局”重开或按 Esc / 点“退出游戏”退出；把 3 个木桩全部打掉则显示“您胜了！”。详见 <a href="06_FireballAndGameResult.html">06 篇“火球与胜负结算”</a>。</li>
 </ul>
 </section>
 
@@ -714,7 +716,7 @@ void AMyPlayerController::OnUnPossess()
   <tr><td>进入游戏</td><td>100%</td><td>没有错误日志（<code>WidgetClass</code> 或 <code>bp_ui</code> 父类不对的话，会打 <code>failed to load WidgetClass</code> / <code>failed to create bp_ui</code> 警告）</td></tr>
   <tr><td><code>ApplyDamage(30, ...)</code></td><td>70%</td><td>没有 <code>OnDeath</code> 日志</td></tr>
   <tr><td><code>Heal(20)</code></td><td>90%</td><td>血条回升</td></tr>
-  <tr><td><code>ApplyDamage(100, Killer)</code></td><td>0%</td><td><code>[Combat] Player killed by &lt;Killer&gt;</code>，随后 <code>QuitGame</code> 退出 PIE</td></tr>
+  <tr><td><code>ApplyDamage(100, Killer)</code></td><td>0%</td><td><code>[Combat] Player killed by &lt;Killer&gt;</code>，随后 <code>QuitGame</code> 退出 PIE（当前版本改为显示“您失败了！”，可按 R 再来一局或按 Esc 退出，见 <a href="06_FireballAndGameResult.html">06 篇</a>）</td></tr>
   <tr><td>死后继续调 <code>ApplyDamage</code> / <code>Heal</code></td><td>保持 0%</td><td>不再触发 <code>OnDeath</code></td></tr>
 </table>
 <p>可选：把 <code>BP_MyBaseCharacter</code> 的 <code>MaxHealth</code> 在 Class Defaults 里改成 250，重新进游戏，血条应该是满格；挨 50 后是 <code>(250-50)/250 = 80%</code>，说明 <code>OnHealthChanged</code> 用的是委托传来的 <code>NewHealth / MaxHealth</code>，不是写死的 100。</p>

@@ -11,6 +11,7 @@
 class USpringArmComponent;
 class UAnimSequenceBase;
 class UMyHealthComponent;
+class AMyPlayerFireball;
 
 /**
  * demo 项目的主角类（C++ 基类）。
@@ -21,6 +22,7 @@ class UMyHealthComponent;
  *  - 缩放：鼠标滚轮 → 修改 SpringArm 的 TargetArmLength（拉近/拉远镜头）
  *  - 跳跃：直接绑定 ACharacter::Jump / StopJumping，跳跃状态由 CharacterMovementComponent 管理
  *  - 攻击：bIsAttacking 状态 + 计时器复位；攻击时长取攻击动画资产的播放长度，避免两处维护
+ *  - 火球：从身前生成 AMyPlayerFireball 直线射出，命中伤害同样走 IMyDamageable 接口
  *
  * 不属于本类的职责：
  *  - 相机俯仰限制（PlayerCameraManager 属于每个玩家）→ 见 AMyPlayerController
@@ -76,6 +78,13 @@ public:
 	 */
 	void DoAttackHit();
 
+	/**
+	 * 发射火球：在角色身前生成一颗 AMyPlayerFireball，沿角色正前方直线飞出。
+	 * 带冷却（FireballCooldown）；死亡或冷却中调用会被忽略。声明为 BlueprintCallable 以便蓝图复用。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Combat")
+	void CastFireball();
+
 	/** IMyDamageable 实现：把伤害转交给 HealthComponent 处理。 */
 	virtual void ApplyDamage_Implementation(float DamageAmount, AActor* DamageInstigator) override;
 
@@ -114,6 +123,22 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat", meta = (ClampMin = "0.0"))
 	float AttackHitDelay;
 
+	/** 一颗火球的伤害；木桩 50 血时两发打掉。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Fireball", meta = (ClampMin = "0.0"))
+	float FireballDamage;
+
+	/** 火球飞行速度（cm/s）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Fireball", meta = (ClampMin = "50.0"))
+	float FireballSpeed;
+
+	/** 两次火球之间的冷却时间（秒）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Fireball", meta = (ClampMin = "0.0"))
+	float FireballCooldown;
+
+	/** 火球类；默认 AMyPlayerFireball，可在蓝图子类里换成带特效的子类。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Fireball")
+	TSubclassOf<AMyPlayerFireball> FireballClass;
+
 	/** 鼠标滚轮每滚动一格，相机臂长的变化量（厘米）。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	float ZoomStep;
@@ -144,6 +169,15 @@ private:
 
 	/** 攻击伤害判定定时器句柄（Attack 里启动，DoAttackHit 触发后自动失效）。 */
 	FTimerHandle AttackHitTimerHandle;
+
+	/** 火球冷却定时器句柄（CastFireball 里启动，ResetFireballCooldown 触发后自动失效）。 */
+	FTimerHandle FireballCooldownTimerHandle;
+
+	/** 火球是否已冷却完毕（false 时 CastFireball 直接返回）。 */
+	bool bFireballReady;
+
+	/** 火球冷却结束回调：把 bFireballReady 置回 true。 */
+	void ResetFireballCooldown();
 
 	/** 攻击动画加载失败时的兜底时长（秒），与 Fight 动画原始长度一致。 */
 	float AttackFallbackDuration;

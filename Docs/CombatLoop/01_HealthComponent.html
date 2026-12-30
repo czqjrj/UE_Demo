@@ -166,7 +166,7 @@ footer a { color: var(--muted); }
 <div class="page">
 
 <header class="hero">
-  <div class="series">UE 4.27 · 战斗循环教程 · 01 / 05</div>
+  <div class="series">UE 4.27 · 战斗循环教程 · 01 / 06</div>
   <h1>伤害接口与生命值组件</h1>
   <p>一句话：先定一个“谁能挨打”的规矩（接口），再做一个专门算血的小零件（组件）。</p>
   <p>本篇不碰武器、不碰 UI，只把“能受伤、会扣血、会报信”这三件事打牢。</p>
@@ -176,6 +176,7 @@ footer a { color: var(--muted); }
     <a href="03_DummyTargetsAndProjectiles.html">03 木桩与飞弹</a>
     <a href="04_ProjectileLaunchMethods.html">04 子弹发射方式</a>
     <a href="05_PlayerAttackAndHitDetection.html">05 玩家攻击与命中</a>
+    <a href="06_FireballAndGameResult.html">06 火球与胜负结算</a>
   </nav>
 </header>
 
@@ -672,7 +673,7 @@ Class 'MyHealthComponent'</code></pre>
 <p>用 <code>CompileAllBlueprints</code> 命令验证：<code>BP_MyBaseCharacter</code>、<code>bp_ui</code>、<code>bp_player_anim</code> 都编译通过。日志里会有一条引擎自带教程资产 <code>IWBE_Blutility</code> 的报错，跟本项目无关，基线阶段就有。</p>
 
 <h3>7.3 运行时逻辑验证</h3>
-<p>用 Python 加载 <code>/Game/NewMap</code>，找到关卡里的 <code>BP_MyBaseCharacter_C</code> 实例，拿到它的 <code>HealthComponent</code>，依次调用：</p>
+<p>用 Python 加载 <code>/Game/NewMap</code>，找到关卡里的 <code>BP_MyBaseCharacter_C</code> 实例，拿到它的 <code>HealthComponent</code>，依次调用（这是 01 篇当时的做法：那时角色还是手动摆在关卡里的；后来改为由 GameMode 在 <code>PlayerStart</code> 处生成，见 <a href="06_FireballAndGameResult.html">06 篇 6.5</a>，现在可在 PIE / <code>-game</code> 里用同样的日志验证）：</p>
 <table>
   <tr><th>操作</th><th>预期</th><th>实际结果</th></tr>
   <tr><td>初始生命值</td><td>100</td><td><code>100.0</code></td></tr>

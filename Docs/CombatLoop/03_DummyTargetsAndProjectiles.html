@@ -166,9 +166,9 @@ footer a { color: var(--muted); }
 <div class="page">
 
 <header class="hero">
-  <div class="series">UE 4.27 · 战斗循环教程 · 03 / 05</div>
+  <div class="series">UE 4.27 · 战斗循环教程 · 03 / 06</div>
   <h1>木桩定时开火 → 子弹命中 → 掉血到死</h1>
-  <p>一句话：木桩每 3 秒朝你打一发子弹，子弹飞过来撞上就扣 10 滴血，扣到 0 你就退出游戏。</p>
+  <p>一句话：木桩每 3 秒朝你打一发子弹，子弹飞过来撞上就扣 10 滴血，扣到 0 就失败（后续版本改为显示“您失败了！”，可按 R 再来一局或按 Esc 退出，详见 <a href="06_FireballAndGameResult.html">06 篇“火球与胜负结算”</a>）。</p>
   <p>这一篇只讲这一条线；想看“子弹还能怎么发”，去 <a href="04_ProjectileLaunchMethods.html" style="color:#fcd34d">04 扩展篇</a>。</p>
   <nav class="chips">
     <a href="01_HealthComponent.html">01 生命值</a>
@@ -176,6 +176,7 @@ footer a { color: var(--muted); }
     <a class="cur" href="03_DummyTargetsAndProjectiles.html">03 木桩与飞弹</a>
     <a href="04_ProjectileLaunchMethods.html">04 子弹发射方式</a>
     <a href="05_PlayerAttackAndHitDetection.html">05 玩家攻击与命中</a>
+    <a href="06_FireballAndGameResult.html">06 火球与胜负结算</a>
   </nav>
 </header>
 
@@ -498,7 +499,7 @@ void AdemoGameModeBase::SpawnDummyTargets()
 }</code></pre>
 <p>两个要点：</p>
 <ul>
-  <li><strong><code>BeginPlay</code> 时玩家已经上身了</strong>：关卡里的 <code>BP_MyBaseCharacter</code> 设了 <code>AutoPossess Player0</code>，所以 <code>GetPlayerPawn(0)</code> 直接能用。</li>
+  <li><strong><code>BeginPlay</code> 时玩家已经上身了</strong>：GameMode 的 <code>DefaultPawnClass</code> 指向 <code>BP_MyBaseCharacter</code>，引擎在关卡 <code>PlayerStart</code>（出生点）处生成并附身它，早于 GameMode 的 <code>BeginPlay</code>，所以 <code>GetPlayerPawn(0)</code> 直接能用（早期版本是手动把角色摆进关卡；改为出生点生成的细节见 <a href="06_FireballAndGameResult.html">06 篇 6.5</a>）。</li>
   <li><strong>出生朝向给 <code>ZeroRotator</code> 就行</strong>：木桩开火时会自己 <code>SetActorRotation</code> 转向玩家。</li>
 </ul>
 </section>
@@ -553,7 +554,7 @@ $argList = @(
 $p = Start-Process -FilePath "D:\Program Files\UE_4.27\Engine\Binaries\Win64\UE4Editor.exe" -ArgumentList $argList -PassThru
 $p.WaitForExit(90000) | Out-Null
 Select-String -Path $log -Pattern '\[Combat\]|\[Health\]' | ForEach-Object { $_.Line }</code></pre>
-<p>改成 <code>UProjectileMovementComponent</code> 后的实测输出（编译通过；进程退出码 0，约 12 秒死亡后自动退出）：</p>
+<p>改成 <code>UProjectileMovementComponent</code> 后的实测输出（编译通过；进程退出码 0，约 12 秒死亡后自动退出；当前版本死亡后会停在“您失败了！”结算画面，可按 R 再来一局或按 Esc 退出）：</p>
 <pre><code>[Combat] Spawned 3 dummy targets around player
 [Health] ... took 10.0 damage from MyDummyTarget_1 -&gt; 90.0/100.0
 [Health] ... took 10.0 damage from MyDummyTarget_0 -&gt; 80.0/100.0

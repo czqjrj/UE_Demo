@@ -9,7 +9,18 @@
 #include "Blueprint/UserWidget.h"                 // CreateWidget 模板函数
 #include "Camera/PlayerCameraManager.h"          // ViewPitchMin / ViewPitchMax 所在处
 #include "Kismet/KismetSystemLibrary.h"          // QuitGame（走引擎正常退出流程）
+#include "Kismet/GameplayStatics.h"              // OpenLevel / GetCurrentLevelName（再来一局）
 #include "UObject/SoftObjectPath.h"              // FSoftObjectPath
+#include "Engine/Engine.h"                       // GEngine
+#include "Engine/GameViewportClient.h"           // AddViewportWidgetContent / RemoveViewportWidgetContent
+#include "Misc/Paths.h"                          // FPaths::EngineContentDir
+#include "Styling/CoreStyle.h"                   // FCoreStyle::Get().GetBrush("WhiteBrush")
+#include "Input/Reply.h"                         // FReply（按钮点击回调返回值）
+#include "Widgets/SOverlay.h"                    // SOverlay
+#include "Widgets/SBoxPanel.h"                   // SVerticalBox / SHorizontalBox
+#include "Widgets/Text/STextBlock.h"             // STextBlock
+#include "Widgets/Images/SImage.h"               // SImage
+#include "Widgets/Input/SButton.h"               // SButton（再来一局 / 退出游戏按钮）
 
 AMyPlayerController::AMyPlayerController()
 {
@@ -21,6 +32,7 @@ AMyPlayerController::AMyPlayerController()
 	WidgetClass = TSoftClassPtr<UMyUIBase>(FSoftObjectPath(TEXT("/Game/BluePrints/bp_ui.bp_ui_C")));
 
 	ControlledCharacter = nullptr;
+	bResultShown = false;
 	// 注意：构造函数里还没有附身任何 Pawn，GetPawn() 是 nullptr，不能在这里绑定事件。
 	// 事件绑定放在 OnPossess 里，解绑放在 OnUnPossess 里。
 }
@@ -50,16 +62,24 @@ void AMyPlayerController::OnHealthChanged(float NewHealth, float MaxHealth)
 
 /**
  * 死亡回调（由 UMyHealthComponent::OnDeath 广播触发，只会触发一次）。
- * 当前 demo 的表现是直接退出游戏；以后可替换为死亡动画、结算界面或重生逻辑。
+ * 通知 GameMode 结算为失败（由它广播 OnGameEnded(false)），屏幕上显示“您失败了！”；
+ * 不再立刻退出游戏，玩家可以按 Esc 退出（Quit 按键仍然绑定在本控制器上）。
  */
 void AMyPlayerController::OnDeath(AActor* Killer)
 {
 	// Killer 可能为 nullptr（环境伤害/测试代码），GetNameSafe 会安全地输出 "None"
 	UE_LOG(LogTemp, Log, TEXT("[Combat] Player killed by %s"), *GetNameSafe(Killer));
 
-	// 死亡：退出游戏（走引擎正常退出流程，与 Quit 按键一致）
-	// 参数依次为：WorldContextObject、SpecificPlayer（本控制器）、退出偏好、是否忽略平台退出限制
-	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+	// GameMode 负责维护整局胜负状态；没有 GameMode 时直接显示失败，保证提示不丢
+	if (UWorld* World = GetWorld())
+	{
+		if (AdemoGameModeBase* GameMode = World->GetAuthGameMode<AdemoGameModeBase>())
+		{
+			GameMode->NotifyPlayerDefeated();
+		}
+	}
+	// 幂等：如果 GameMode 已经同步广播 OnGameEnded(false)，bResultShown 会让这里直接返回
+	ShowResult(false);
 }
 
 /**
@@ -72,6 +92,203 @@ void AMyPlayerController::OnScoreChanged(int32 NewScore)
 	{
 		UI->SetScore(NewScore);
 	}
+}
+
+/**
+ * 对局结束回调：由 AdemoGameModeBase::OnGameEnded 广播触发。
+ * 真正的显示逻辑和防重复都收口在 ShowResult 里，这里只做转发。
+ */
+void AMyPlayerController::OnGameEnded(bool bVictory)
+{
+	ShowResult(bVictory);
+}
+
+/**
+ * 显示胜负结果：先置 bResultShown 防重复，再禁用角色输入（WASD/T/F 不再响应，
+ * 本控制器上的 R 再来一局 / Esc 退出仍然有效），显示鼠标指针并切到 GameAndUI 以便点击按钮，
+ * 最后创建并加入 Slate 结算控件。
+ * 提示文本用 Unicode 转义写死，避免源文件编码影响中文显示：
+ *   \u60A8\u80DC\u4E86\uFF01         = 您胜了！
+ *   \u60A8\u5931\u8D25\u4E86\uFF01    = 您失败了！
+ */
+void AMyPlayerController::ShowResult(bool bVictory)
+{
+	if (bResultShown)
+	{
+		return;
+	}
+	bResultShown = true;
+
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Result shown: %s"), bVictory ? TEXT("Victory") : TEXT("Defeat"));
+
+	// 结算后禁止角色继续移动/攻击/放火球；PlayerController 的 Quit / Restart 输入不受影响
+	if (AMyBaseCharacter* MyChar = GetMyBaseCharacter())
+	{
+		MyChar->DisableInput(this);
+	}
+
+	const FText ResultText = FText::FromString(bVictory
+		? TEXT("\u60A8\u80DC\u4E86\uFF01")
+		: TEXT("\u60A8\u5931\u8D25\u4E86\uFF01"));
+	const FLinearColor ResultColor = bVictory
+		? FLinearColor(1.0f, 0.82f, 0.15f, 1.0f)   // 胜利：金色
+		: FLinearColor(1.0f, 0.25f, 0.2f, 1.0f);   // 失败：红色
+
+	AddResultWidget(ResultText, ResultColor);
+
+	// 显示鼠标指针并切到 GameAndUI：结算画面可以点击“再来一局 / 退出游戏”按钮，
+	// 不设焦点控件，未处理的键盘输入（R / Esc）仍然走 PlayerController 的输入绑定。
+	bShowMouseCursor = true;
+	FInputModeGameAndUI InputMode;
+	InputMode.SetHideCursorDuringCapture(false);
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	SetInputMode(InputMode);
+}
+
+/**
+ * 创建全屏半透明遮罩 + 居中大字 + 操作提示 + “再来一局 / 退出游戏”两个按钮，并加入视口最上层。
+ * 中文字体用引擎自带的 DroidSansFallback.ttf（Roboto 不含中文字形）。
+ */
+void AMyPlayerController::AddResultWidget(const FText& ResultText, const FLinearColor& ResultColor)
+{
+	if (!GEngine || !GEngine->GameViewport)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Combat] GameViewport unavailable; result widget not added"));
+		return;
+	}
+
+	// 防御：理论上只显示一次，这里仍先移除旧控件，避免重复叠层
+	if (ResultWidget.IsValid())
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(ResultWidget.ToSharedRef());
+		ResultWidget.Reset();
+	}
+
+	const FSlateFontInfo TitleFont(FPaths::EngineContentDir() / TEXT("Slate/Fonts/DroidSansFallback.ttf"), 72);
+	const FSlateFontInfo HintFont(FPaths::EngineContentDir() / TEXT("Slate/Fonts/DroidSansFallback.ttf"), 24);
+	const FSlateFontInfo ButtonFont(FPaths::EngineContentDir() / TEXT("Slate/Fonts/DroidSansFallback.ttf"), 26);
+
+	TSharedRef<SWidget> Widget = SNew(SOverlay)
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Fill)
+		.VAlign(VAlign_Fill)
+		[
+			SNew(SImage)
+			.Image(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.ColorAndOpacity(FSlateColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.35f)))
+		]
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Center)
+		.VAlign(VAlign_Center)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot()
+			.AutoHeight()
+			.HAlign(HAlign_Center)
+			[
+				SNew(STextBlock)
+				.Text(ResultText)
+				.Font(TitleFont)
+				.ColorAndOpacity(FSlateColor(ResultColor))
+				.ShadowOffset(FVector2D(4.0f, 4.0f))
+				.ShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.85f))
+			]
+			+ SVerticalBox::Slot()
+			.AutoHeight()
+			.HAlign(HAlign_Center)
+			.Padding(0.0f, 18.0f, 0.0f, 0.0f)
+			[
+				// 操作提示：按 R 再来一局 ｜ 按 Esc 退出游戏
+				SNew(STextBlock)
+				.Text(FText::FromString(TEXT("\u6309 R \u518D\u6765\u4E00\u5C40 \uFF5C \u6309 Esc \u9000\u51FA\u6E38\u620F")))
+				.Font(HintFont)
+				.ColorAndOpacity(FSlateColor(FLinearColor(1.0f, 1.0f, 1.0f, 0.85f)))
+				.ShadowOffset(FVector2D(2.0f, 2.0f))
+				.ShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.8f))
+			]
+			+ SVerticalBox::Slot()
+			.AutoHeight()
+			.HAlign(HAlign_Center)
+			.Padding(0.0f, 26.0f, 0.0f, 0.0f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.Padding(0.0f, 0.0f, 14.0f, 0.0f)
+				[
+					// 再来一局：重新加载当前关卡
+					SNew(SButton)
+					.ContentPadding(FMargin(28.0f, 10.0f))
+					.OnClicked(FOnClicked::CreateUObject(this, &AMyPlayerController::HandleRestartClicked))
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(TEXT("\u518D\u6765\u4E00\u5C40")))
+						.Font(ButtonFont)
+						.ColorAndOpacity(FSlateColor(FLinearColor::White))
+						.ShadowOffset(FVector2D(2.0f, 2.0f))
+						.ShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.8f))
+					]
+				]
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.Padding(14.0f, 0.0f, 0.0f, 0.0f)
+				[
+					// 退出游戏：与 Esc 走同一个 OnQuitPressed
+					SNew(SButton)
+					.ContentPadding(FMargin(28.0f, 10.0f))
+					.OnClicked(FOnClicked::CreateUObject(this, &AMyPlayerController::HandleQuitClicked))
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(TEXT("\u9000\u51FA\u6E38\u620F")))
+						.Font(ButtonFont)
+						.ColorAndOpacity(FSlateColor(FLinearColor::White))
+						.ShadowOffset(FVector2D(2.0f, 2.0f))
+						.ShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.8f))
+					]
+				]
+			]
+		];
+
+	ResultWidget = Widget;
+	GEngine->GameViewport->AddViewportWidgetContent(Widget, 100);
+}
+
+/** Slate 按钮“再来一局”：重开本关，返回 Handled 表示点击已消费。 */
+FReply AMyPlayerController::HandleRestartClicked()
+{
+	RestartGame();
+	return FReply::Handled();
+}
+
+/** Slate 按钮“退出游戏”：复用 Esc 的退出逻辑，返回 Handled 表示点击已消费。 */
+FReply AMyPlayerController::HandleQuitClicked()
+{
+	OnQuitPressed();
+	return FReply::Handled();
+}
+
+/**
+ * 再来一局：重新加载当前关卡，GameMode、木桩、玩家血量、分数和 UI 全部重建。
+ * 注意 OpenLevel 会销毁当前 World，调用后不要再访问本控制器的成员。
+ */
+void AMyPlayerController::RestartGame()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	// bRemovePrefixString = true：去掉 PIE 前缀（如 UEDPIE_0_），拿到真实关卡名
+	const FString CurrentLevelName = UGameplayStatics::GetCurrentLevelName(this, true);
+	if (CurrentLevelName.IsEmpty())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Combat] Restart failed: empty level name"));
+		return;
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Restarting level %s"), *CurrentLevelName);
+	UGameplayStatics::OpenLevel(this, FName(*CurrentLevelName));
 }
 
 /**
@@ -115,6 +332,7 @@ void AMyPlayerController::BeginPlay()
 		if (AdemoGameModeBase* GameMode = GetWorld()->GetAuthGameMode<AdemoGameModeBase>())
 		{
 			GameMode->OnScoreChanged.AddUniqueDynamic(this, &AMyPlayerController::OnScoreChanged);
+			GameMode->OnGameEnded.AddUniqueDynamic(this, &AMyPlayerController::OnGameEnded);
 			UI->SetScore(GameMode->GetScore());
 		}
 		else
@@ -138,6 +356,20 @@ void AMyPlayerController::BeginPlay()
 	{
 		UE_LOG(LogTemp, Warning, TEXT("MyPlayerController: failed to create bp_ui (set its Parent Class to MyUIBase?)"));
 	}
+}
+
+/**
+ * 结束游戏时把结算控件从视口移除，避免控制器销毁后遗留无效 Slate 控件。
+ */
+void AMyPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (ResultWidget.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(ResultWidget.ToSharedRef());
+	}
+	ResultWidget.Reset();
+
+	Super::EndPlay(EndPlayReason);
 }
 
 /**
@@ -224,12 +456,22 @@ void AMyPlayerController::SetupInputComponent()
 	// 输入组件由引擎放进成员 InputComponent，直接用它绑定即可
 	Super::SetupInputComponent();
 
-	// 会话级按键：退出游戏（按键映射见 DefaultInput.ini）
+	// 会话级按键：退出游戏、再来一局（按键映射见 DefaultInput.ini）
 	InputComponent->BindAction("Quit", IE_Pressed, this, &AMyPlayerController::OnQuitPressed);
+	InputComponent->BindAction("Restart", IE_Pressed, this, &AMyPlayerController::OnRestartPressed);
 }
 
 void AMyPlayerController::OnQuitPressed()
 {
 	// 走引擎退出流程，而不是直接往控制台灌 "Quit" 命令
 	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+}
+
+void AMyPlayerController::OnRestartPressed()
+{
+	// 只在结算画面允许重开，避免游戏中误按 R 直接清空进度
+	if (bResultShown)
+	{
+		RestartGame();
+	}
 }

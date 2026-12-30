@@ -16,10 +16,8 @@ public class demo : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "UMG" });
 
 		// 私有依赖：仅本模块 .cpp 内部使用
-		PrivateDependencyModuleNames.AddRange(new string[] {  });
-
-		// 如需 Slate UI 可取消注释：
-		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
+		// Slate/SlateCore：PlayerController 用 SOverlay/STextBlock 绘制胜负结算文字
+		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
 		
 		// 如需第三方模块（如 OnlineSubsystem），在 .uproject 的 Modules 里加 Enabled 后取消注释：
 		// PrivateDependencyModuleNames.Add("OnlineSubsystem");

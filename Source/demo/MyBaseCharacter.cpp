@@ -3,6 +3,7 @@
 
 #include "MyBaseCharacter.h"
 #include "MyHealthComponent.h"                 // 生命值组件
+#include "MyPlayerFireball.h"                  // 火球投射物
 #include "GameFramework/SpringArmComponent.h"   // SpringArm 组件（相机臂）
 #include "Animation/AnimSequenceBase.h"        // 读取攻击动画播放长度
 #include "UObject/SoftObjectPath.h"            // FSoftObjectPath
@@ -37,6 +38,13 @@ AMyBaseCharacter::AMyBaseCharacter()
 	// 仅在资产加载失败时使用；正常情况下 AttackDuration 会在 BeginPlay 里按动画长度覆盖
 	AttackFallbackDuration = 4.67f;
 	AttackDuration = AttackFallbackDuration;
+
+	// 火球：25 伤害（木桩 50 血两发）、2200cm/s 直线飞行、0.5 秒冷却
+	FireballDamage = 25.0f;
+	FireballSpeed = 2200.0f;
+	FireballCooldown = 0.5f;
+	FireballClass = AMyPlayerFireball::StaticClass();
+	bFireballReady = true;
 
 	CameraBoom = nullptr;
 }
@@ -97,6 +105,8 @@ void AMyBaseCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	PlayerInputComponent->BindAction("Jump", IE_Released, this, &ACharacter::StopJumping);
 	// 攻击动作：按下时触发（按键映射见 DefaultInput.ini 的 +ActionMappings，当前默认 T 键）
 	PlayerInputComponent->BindAction("PlayerAttack", IE_Pressed, this, &AMyBaseCharacter::Attack);
+	// 火球：按下时触发（按键映射见 DefaultInput.ini，当前默认 F 键与鼠标右键）
+	PlayerInputComponent->BindAction("PlayerFireball", IE_Pressed, this, &AMyBaseCharacter::CastFireball);
 }
 
 // 前后移动：Value 来自 MoveForward 轴（W=+1，S=-1）。
@@ -217,6 +227,61 @@ void AMyBaseCharacter::DoAttackHit()
 			UE_LOG(LogTemp, Log, TEXT("[Combat] Player hit %s for %.1f"), *GetNameSafe(HitActor), AttackDamage);
 		}
 	}
+}
+
+/**
+ * 发射火球：检查冷却/存活/配置 → 在角色身前生成火球 → Launch 让它沿正前方飞出 → 启动冷却定时器。
+ *
+ * 为什么沿 GetActorForwardVector 而不是相机朝向：角色朝向只跟 Yaw 走，火球保持水平飞行，
+ * 不会因为镜头略微低头就一头扎进地面；准星大约指向哪边，转角色面向哪边即可。
+ */
+void AMyBaseCharacter::CastFireball()
+{
+	if (!bFireballReady || !FireballClass)
+	{
+		return;
+	}
+
+	// 死了就别放火球了（和 Attack 一样）
+	if (HealthComponent && HealthComponent->IsDead())
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	const FVector Forward = GetActorForwardVector();
+	// 出生点在角色中心前方 90cm：在胶囊体（半径约 34~42cm）外面，不炸自己
+	const FVector SpawnLocation = GetActorLocation() + Forward * 90.0f;
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.Owner = this;
+	SpawnParams.Instigator = this;
+	// 贴着树/墙放火球时也不该因为出生点重叠而生成失败
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	AMyPlayerFireball* Fireball = World->SpawnActor<AMyPlayerFireball>(FireballClass, SpawnLocation, Forward.Rotation(), SpawnParams);
+	if (!Fireball)
+	{
+		return;
+	}
+
+	Fireball->Launch(Forward, FireballSpeed, FireballDamage, this);
+
+	bFireballReady = false;
+	GetWorldTimerManager().SetTimer(FireballCooldownTimerHandle, this, &AMyBaseCharacter::ResetFireballCooldown, FMath::Max(FireballCooldown, 0.01f), false);
+
+	UE_LOG(LogTemp, Log, TEXT("[Combat] Player cast Fireball (damage=%.1f, speed=%.0f)"), FireballDamage, FireballSpeed);
+}
+
+// 火球冷却结束：重新允许发射
+void AMyBaseCharacter::ResetFireballCooldown()
+{
+	bFireballReady = true;
 }
 
 // IMyDamageable 实现：把伤害转交给 HealthComponent（扣血、广播事件都在组件里）
